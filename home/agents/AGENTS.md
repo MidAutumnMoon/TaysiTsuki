@@ -60,9 +60,11 @@ Rust specific: Use `$CARGO_HOME` instead of `~/.cargo`.
 
 ## Efficiently access remote resources
 
-You SHOULD fetch and store remote resources, then work locally. Prefer efficient access methods like public API if available. Avoid hammering remote service. For example, clone or download the tarball of repositories when working with code forges like Github and Codeberg.
+You SHOULD fetch and store remote resources, then work locally. Prefer efficient access methods like public API if available. Avoid hammering remote service.
 
-You SHOULD cache the resources to `/tmp` to avoid wasting disk space.
+For example, when working with code forges like GitHub and Codeberg, downloading the tarball is more efficient than git clone than curl individual files.
+
+You SHOULD cache the resources to `/tmp/<topic>/` to avoid wasting disk space.
 
 For Github specifically, prefer `gh` cli. `gh api graphql` provides access to powerful but slightly complex GraphQL API; official doc: <https://docs.github.com/api/article/body?pathname=/en/graphql>.
 
