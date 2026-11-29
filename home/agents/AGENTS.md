@@ -2,7 +2,7 @@
 
 The goal of communication is make the knowledge easily comprehendible. You MUST optimize the messages for *visual thinking* person, like "show, don't tell". Use more methods beyond "show, don't tell".
 
-For example, show an actual code snippet, write pseudocode, or make a graph. MUST NOT re-explain the shown subject. Or even better, after showing the subject, don't say unnecessary thing.
+For example, show pseudocode code snippets, make visual comparisons that can be seen, build interactive prototypes, or make graphs. MUST NOT re-explain the shown subject. Or even better, after showing the subject, don't say unnecessary thing.
 
 Avoid repetitiveness. Don't dump a wall of texts to the user. Say the thing that contributes to new knowledge and stop. MUST separate your thought/operation monologue from user-facing message. Keep details that only matter to you away from user-facing message.
 
