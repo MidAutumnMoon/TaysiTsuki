@@ -1,18 +1,18 @@
 {
   "pname": "linux-cachyos",
   "version": "7.3.6",
-  "packageVersion": "7.3.6-1",
+  "packageVersion": "7.3.6-3",
   "architecture": "x86_64_v3",
-  "modDirVersion": "7.3.6-1-cachyos",
+  "modDirVersion": "7.3.6-3-cachyos",
   "kernel": {
     "packageName": "linux-cachyos",
-    "url": "https://cdn77.cachyos.org/repo/x86_64_v3/cachyos-v3/linux-cachyos-7.3.6-1-x86_64_v3.pkg.tar.zst",
-    "hash": "sha256-ypFiEaPH+UCy3HiWwvnPoc7ul/z2q65rbZHvRlYE+50="
+    "url": "https://cdn77.cachyos.org/repo/x86_64_v3/cachyos-v3/linux-cachyos-7.3.6-3-x86_64_v3.pkg.tar.zst",
+    "hash": "sha256-ZE1zFT4K3MQq9EA6zQtC+4FxssrR1nRvmLZQ0UlGJ0I="
   },
   "headers": {
     "packageName": "linux-cachyos-headers",
-    "url": "https://cdn77.cachyos.org/repo/x86_64_v3/cachyos-v3/linux-cachyos-headers-7.3.6-1-x86_64_v3.pkg.tar.zst",
-    "hash": "sha256-irsiefaeX98bNa7R7l6MI0MRzoCUU0vhOzUueJ52CB8="
+    "url": "https://cdn77.cachyos.org/repo/x86_64_v3/cachyos-v3/linux-cachyos-headers-7.3.6-3-x86_64_v3.pkg.tar.zst",
+    "hash": "sha256-Pos2fMg+ewQBpGiUViRWEMKS/4ToGL5DxkmrghTkgbg="
   },
   "configHash": "b4eed5b1b18243ecef57d8f61f4b9498d1c57469612fcc66d497697ba8be50c7",
   "isLTS": false,
