@@ -17,11 +17,11 @@
 stdenv.mkDerivation rec {
 
     pname = "rust-analyzer";
-    version = "2026-11-23";
+    version = "2026-11-30";
 
     src = fetchurl rec {
         url = "${meta.homepage}/releases/download/${version}/${passthru.file}";
-        hash = "sha256-mXSBJgacwTYOJynkWue1Y6K4hd70HA1gDejll3p63xM=";
+        hash = "sha256-Fa25DP4qvJa5aAbeMfZE4yMMxH5jLD2prxkS0PU/G6c=";
         passthru.file = "rust-analyzer-x86_64-unknown-linux-gnu.gz";
     };
 
