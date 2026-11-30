@@ -15,16 +15,16 @@
 tsuki.rust.buildRustPackage {
 
     pname = "inori";
-    version = "0-unstable-2026-11-28";
+    version = "0-unstable-2026-11-30";
 
     src = fetchFromGitHub {
         owner = "MidAutumnMoon";
         repo = "InOri";
-        rev = "d0f002bea2173969af70a059353c0d50abde42c1";
-        hash = "sha256-/HSvhdqKsl8PvD15ulOaW04Hzf5s/E/S5GyURz6pqG4=";
+        rev = "1673ba926244d06e2c85ae6bbbd94713c45d2afe";
+        hash = "sha256-lHDXP3+HiuK6eqPSvV3aI4yuei5ppotdYYgcNOgpt1w=";
     };
 
-    cargoHash = "sha256-djx3ZURiE2dactr2VgJ4ux8gkuuiZBF5fDB4dxXZNbE=";
+    cargoHash = "sha256-fa8ncWE92k4BTL9YU/Qnpy4dbV+suLxIxzHZo/1NbUg=";
 
     doCheck = false;
 
