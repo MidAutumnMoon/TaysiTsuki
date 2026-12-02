@@ -96,6 +96,7 @@ finalize {
     #
     Small_Trivial_1 = [
         (tsuki "adblocklist")
+        (tsuki "folia-major")
         (tsuki "metacubexd")
         (tsuki "monaspace")
         (tsuki "monstar")
