@@ -28,14 +28,14 @@
 stdenv.mkDerivation rec {
 
     pname = "zed";
-    version = "1.30.2";
+    version = "1.31.0";
 
     src = tsuki.fetchGitHubRelease {
         owner = "zed-industries";
         repo = "zed";
         tag = "v${version}";
         file = "zed-linux-x86_64.tar.gz";
-        hash = "sha256-IQ5qCNxTQxIyVN+pud16boKOasKxD5jNTtG9fWjMot8=";
+        hash = "sha256-JMPn0AsGJx6fINcfS5v/mAnmoC2E9Nwowy+aqJwyK7c=";
     };
 
     nativeBuildInputs = [
