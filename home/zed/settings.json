@@ -172,7 +172,7 @@
     "pane_split_direction_vertical": "right",
     "ui_font_size": 18,
     "ui_font_weight": 300,
-    "buffer_font_size": 16.5,
+    "buffer_font_size": 15.5,
     "buffer_font_family": "Maple Mono NL NF CN",
     "buffer_font_weight": 300.0,
     "theme": {
