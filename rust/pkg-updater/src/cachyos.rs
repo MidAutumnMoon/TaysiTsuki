@@ -463,7 +463,11 @@ fn http_agent() -> Agent {
     Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(30)))
         .timeout_global(Some(Duration::from_mins(15)))
-        .user_agent(concat!("ci-driver/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!(
+            env!("CARGO_PKG_NAME"),
+            "/",
+            env!("CARGO_PKG_VERSION")
+        ))
         .build()
         .into()
 }

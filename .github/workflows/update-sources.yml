@@ -24,23 +24,26 @@ jobs:
         with:
           cachix_token: "${{ secrets.CACHIX_AUTH_TOKEN }}"
 
+      - name: Build pkg-updater
+        run: |
+          nix build --print-build-logs \
+            --out-link "$RUNNER_TEMP/pkg-updater" \
+            .#tsuki.pkg-updater
+
       - name: Run nix-update
         id: commit_date
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "date=$( date '+%Y-%b-%d' )" >> "$GITHUB_OUTPUT"
-          TOOL=".#tsuki.ci-driver"
-          nix build --print-build-logs "$TOOL"
           # Logs go to stderr, stdout is only the update summary.
           RUST_LOG=trace nix shell .#nix-update -c \
-            nix run "$TOOL" -- update -m "packages/tsuki.nix" \
+            "$RUNNER_TEMP/pkg-updater/bin/pkg-updater" update \
             > "$RUNNER_TEMP/summary.md"
 
       - name: Update CachyOS kernel
         run: |
-          TOOL=".#tsuki.ci-driver"
-          nix run "$TOOL" -- cachyos update \
+          "$RUNNER_TEMP/pkg-updater/bin/pkg-updater" cachyos update \
             >> "$RUNNER_TEMP/summary.md"
 
       - name: Open PR

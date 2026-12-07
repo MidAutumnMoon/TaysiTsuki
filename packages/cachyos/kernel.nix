@@ -98,7 +98,7 @@ let
                 | LC_ALL=C sort \
                 | diff -u "$configAttrNormalizedPath" -; then
                 echo "error: packages/cachyos/config.json does not match the headers .config" >&2
-                echo "       regenerate it with: nix run .#tsuki.ci-driver -- cachyos gen-config CONFIG -o packages/cachyos/config.json" >&2
+                echo "       regenerate it with: nix run .#tsuki.pkg-updater -- cachyos gen-config CONFIG -o packages/cachyos/config.json" >&2
                 exit 1
             fi
 

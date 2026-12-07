@@ -39,6 +39,17 @@ in rec {
         fish = callPackage ./fish/package.nix {
             fish = prev.fish;
         };
+
+        ciGroups =
+            import ./tsuki.nix
+            |> lib.mapAttrs (group: entries:
+                final.linkFarm "ci-${group}" (map (entry: {
+                    name = entry.attrpath;
+                    path = lib.getAttrFromPath
+                        (lib.splitString "." entry.attrpath)
+                        final;
+                }) entries)
+            );
     };
 
     inherit (pkgsFrom "sops-nix")

@@ -9,7 +9,7 @@ description: Conventions used across TaysiTsuki. Use when working on the monorep
 - `packages/` is the overlay adding the `tsuki` package set; `flake.nix` exposes it as `overlays.nuclage = import ./packages { inherit lib flakes; }`.
 - `pkgsBrew = lib.brewNixpkgs nixpkgs { config; overlays = [ self.overlays.nuclage ]; }` applies that overlay to nixpkgs for each system; `packages = self.pkgsBrew lib.id` exposes the result as `.#packages.<system>`.
 - `nixosConfigurations.<host>` is built by `lib.brewOS` from the same `pkgsBrew` plus shared and machine modules, so every host sees `tsuki.<name>`.
-- `packages/tsuki.nix` is not read by the flake; `tsuki.ci-driver` reads it.
+- `packages/tsuki.nix` defines `tsuki.ciGroups` for CI builds and upstream tracking metadata for `tsuki.pkg-updater`.
 
 ## Nix Packaging
 

@@ -37,14 +37,13 @@ jobs:
             - name: List Matrix
               id: list_matrix_step
               run: |
-                  TOOL=".#tsuki.ci-driver"
-                  nix build --print-build-logs "$TOOL"
                   # N.B. Don't use "GROUPS", in Github Action environment
                   # $GROUPS is already set, so bash errors out if this
                   # re-declares GROUPS.
-                  PACKAGE_GROUPS=$( nix run "$TOOL" \
-                      -- build -m "packages/tsuki.nix" -l )
-                  NIXOS_HOSTS=$( nix run "$TOOL" -- nixos -l )
+                  PACKAGE_GROUPS=$( nix eval --json --file packages/tsuki.nix \
+                      --apply builtins.attrNames )
+                  NIXOS_HOSTS=$( nix eval --json .#nixosConfigurations \
+                      --apply builtins.attrNames )
                   echo "groups=${PACKAGE_GROUPS}" >> "$GITHUB_OUTPUT"
                   echo "hostnames=${NIXOS_HOSTS}" >> "$GITHUB_OUTPUT"
 
@@ -69,11 +68,9 @@ jobs:
 
             - name: Build Packages from Group
               run: |
-                  TOOL=".#tsuki.ci-driver"
                   nix flake update
-                  nix run "$TOOL" -- build \
-                      -m "packages/tsuki.nix" \
-                      -g "${{ matrix.group }}"
+                  nix build --no-link --print-build-logs \
+                      ".#tsuki.ciGroups.${{ matrix.group }}"
 
     build_nixos:
         name: Build NixOS
@@ -97,7 +94,6 @@ jobs:
 
             - name: Build NixOS
               run: |
-                  TOOL=".#tsuki.ci-driver"
                   nix flake update
-                  nix build --print-build-logs "$TOOL"
-                  nix run "$TOOL" -- nixos -n "${{ matrix.hostname }}"
+                  nix build --no-link --print-build-logs \
+                      ".#nixosConfigurations.${{ matrix.hostname }}.config.system.build.toplevel"

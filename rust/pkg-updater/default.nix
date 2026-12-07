@@ -1,4 +1,5 @@
 {
+    aws-lc,
     pkg-config,
     zstd,
     tsuki,
@@ -6,17 +7,20 @@
 }:
 
 tsuki.rust.buildRustPackage rec {
-    pname = "ci-driver";
+    pname = "pkg-updater";
     version = "0.1.0";
 
-    src = workspace.selectSrc [ "ci-driver" ];
+    src = workspace.selectSrc [ pname ];
     cargoLock = workspace.cargoLock;
 
     cargoBuildFlags = "-p ${pname}";
-    doCheck = false;
+    cargoTestFlags = "-p ${pname}";
 
     nativeBuildInputs = [ pkg-config ];
-    buildInputs = [ zstd ];
+    buildInputs = [
+        aws-lc
+        zstd
+    ];
 
     meta.mainProgram = pname;
 }

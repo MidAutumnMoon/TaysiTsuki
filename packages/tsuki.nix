@@ -1,66 +1,76 @@
-# Package maintenance manifest, consumed by `tsuki.ci-driver`:
+# Package maintenance manifest.
 #
-#     nix run .#tsuki.ci-driver -- build  -m packages/tsuki.nix -l
-#     nix run .#tsuki.ci-driver -- build  -m packages/tsuki.nix -g <group>
-#     nix run .#tsuki.ci-driver -- update -m packages/tsuki.nix
-#
-# Each attribute is a build group; CI builds its members as one job and
-# caches them. Packages under the tsuki namespace use the `tsuki`
-# constructor and are tracked upstream by nix-update. Everything else
-# uses `pkgs` — never tracked, built only to be cached; the version
-# moves with `flake.lock`.
+# Each attribute defines a `tsuki.ciGroups.<group>` build target for CI.
+# `tsuki` entries are tracked upstream by `tsuki.pkg-updater` unless passed
+# `null`; `pkgs` entries move with `flake.lock`.
 
 let
 
     inherit (builtins)
+        attrNames
         attrValues
         concatMap
+        deepSeq
         elem
         foldl'
         isAttrs
         isString
         length
         mapAttrs
+        toJSON
         ;
 
-    # A package under the tsuki namespace. Tracked upstream by
-    # default; pass an attrset to configure how the next version is
-    # determined, or `null` to build it without tracking:
+    # Tracked upstream by default; pass an attrset to configure version
+    # discovery, or `null` to skip tracking:
     #
     #     tsuki "caddy"
     #     tsuki "hysteria" { version.regex = "app/v(.*)"; }
     #     tsuki "psd-rs" null
     #
-    tsuki = name: {
-        attrpath = "tsuki.${name}";
-        track = { };
-        __functor = self: track:
-            if track == null then
-                self // { inherit track; }
-            else if isAttrs track then
-                self // { track = checkTrack track; }
-            else
-                throw "tsuki \"${name}\": track must be an attrset or null";
-    };
+    tsuki = name:
+        if isString name && name != "" then {
+            attrpath = "tsuki.${name}";
+            updateArgs = [ ];
+            __functor = self: track:
+                if track == null then
+                    self // { updateArgs = null; }
+                else if isAttrs track then
+                    self // { updateArgs = trackToUpdateArgs name track; }
+                else
+                    throw "tsuki \"${name}\": track must be an attrset or null";
+        } else
+            throw "tsuki: name must be a non-empty string";
 
-    # How nix-update finds the next version. The only knob is
-    # `version`; anything else is a typo:
+    # Supported `version` values:
     #
-    #     "branch"           latest commit of the default branch
-    #     "unstable"         pre-release versions
-    #     version.regex = ... extract the version with a custom regex
-    checkTrack = { version ? null }: { inherit version; };
-
-    # A package from nixpkgs or another flake input. Never tracked;
-    # the version moves with `flake.lock`.
-    pkgs = attrpath:
-        if isString attrpath then
-            { inherit attrpath; track = null; }
+    #     "branch"             latest commit of the default branch
+    #     "unstable"           pre-release versions
+    #     { regex = "..."; }   extract version with a custom regex
+    trackToUpdateArgs = name: { version ? null }:
+        if version == null then
+            [ ]
+        else if elem version [ "branch" "unstable" ] then
+            [ "--version" version ]
+        else if isAttrs version
+            && attrNames version == [ "regex" ]
+            && isString version.regex
+            && version.regex != ""
+        then
+            [ "--version-regex" version.regex ]
         else
-            throw "pkgs: attrpath must be a string";
+            throw "tsuki \"${name}\": invalid track.version ${toJSON version}";
 
-    # Reduce an entry to the JSON shape `ci-driver` parses.
-    toWire = entry: { inherit (entry) attrpath track; };
+    pkgs = attrpath:
+        if isString attrpath && attrpath != "" then
+            { inherit attrpath; updateArgs = null; }
+        else
+            throw "pkgs: attrpath must be a non-empty string";
+
+    toWire = entry:
+        let
+            wire = { inherit (entry) attrpath updateArgs; };
+        in
+            deepSeq wire wire;
 
     checkGroup = name: members:
         if members == [ ] then
@@ -136,6 +146,7 @@ finalize {
         # track.
         (tsuki "psd-rs" null)
         (tsuki "mimic-cloud-init" null)
+        (tsuki "pkg-updater" null)
         (pkgs "zram-generator")
         (pkgs "sudo-rs")
         (tsuki "cryslen" { version = "branch"; })
