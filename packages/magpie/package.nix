@@ -7,13 +7,13 @@
 buildGoModule rec {
 
     pname = "magpie";
-    version = "0.1.5879";
+    version = "0.1.5910";
 
     src = fetchFromGitHub {
         owner = "yetone";
         repo = "magpie";
         tag = "v${version}";
-        hash = "sha256-HGQy+Wxg5SgyDowJSDIl/yk+2shvfQQ8zV8z5WvlmWE=";
+        hash = "sha256-MNJb8Sy9sJyg3AWCXSLLcEk1QY3lO+tUG6RYf9gXj4Y=";
     };
 
     vendorHash = "sha256-RFTnIdshJAUbLBIgrjD2f6JPpz7V9MGLyNFlXnLH8D0=";
