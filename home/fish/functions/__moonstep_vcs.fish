@@ -103,184 +103,96 @@ end
 #
 # Jujutsu implementation
 #
-# All prompt data comes from one `jj log` subprocess: a revset selects
-# @, trunk(), and the commits between them; a template tags each line
-# with its role (AT/TRUNK/AHEAD/BEHIND) and emits tab-separated fields.
-#
-# Field layout (tab-separated, role-prefixed):
-#   AT      change_id  bookmarks  conflict  divergent  empty  immutable  modified  added  deleted  conflicted_files
-#   TRUNK   bookmark_names  is_root
-#   AHEAD   (no fields — counted by line)
-#   BEHIND  (no fields — counted by line)
-#
-# jj only sees working-tree changes by snapshotting them into @, so
-# the query runs without --ignore-working-copy: one snapshot per
-# prompt cycle keeps the file stats current. Output is --color=never;
-# moonstep colors are applied fish-side.
 
 function __moonstep_jujutsu
+    __moonstep_jj_query | read -l line
+    set -f fields (string split \t -- "$line")
 
-    # change ID / bookmarks — output flows directly to stdout
-    __moonstep_jj_id
-
-    # various status indicators
-    __moonstep_jj_status | read -l status_output
-    test -n "$status_output"
-    and printf ' %s' $status_output
-
-end
-
-# Emits @'s bookmarks (or change ID if unbookmarked) plus ahead/
-# behind counts vs trunk(). Runs the query and caches its output in
-# the global $__moonstep_jj_raw for __moonstep_jj_status — a global,
-# not a -f local, because sibling functions can't see each other's
-# locals.
-function __moonstep_jj_id
-    # -lz: capture the multi-line output as one string
-    __moonstep_jj_query | read -lz raw
-    set -g __moonstep_jj_raw $raw
+    set -f change_id $fields[1]
+    set -f bookmarks $fields[2]
+    set -f conflict $fields[3]
+    set -f divergent $fields[4]
+    set -f empty $fields[5]
+    set -f immutable $fields[6]
+    set -f diff_statuses $fields[7]
+    set -f conflicted_files $fields[8]
+    set -f ahead $fields[9]
+    set -f behind $fields[10]
+    set -f has_trunk $fields[11]
 
     set -f reset (set_color reset)
-
-    set -f change_id
-    set -f bookmarks
-    set -f ahead 0
-    set -f behind 0
-    set -f trunk_ok 0
-
-    for line in (string split --no-empty \n -- $__moonstep_jj_raw)
-        set -f parts (string split \t -- $line)
-        switch $parts[1]
-            case AT
-                set change_id $parts[2]
-                set bookmarks $parts[3]
-            case TRUNK
-                # is_root=1 → trunk() fell back to root(): no upstream
-                # resolved, and ahead/behind would count all of history.
-                test $parts[3] = 0; and set trunk_ok 1
-            case AHEAD
-                set ahead (math $ahead + 1)
-            case BEHIND
-                set behind (math $behind + 1)
-        end
-    end
-
-    # A bookmark subsumes the change ID when @ carries one.
-    if test -n "$bookmarks"
-        printf '%s' (set_color bryellow)"$bookmarks"
-    else
-        printf '%s' (set_color bryellow)"$change_id"
-    end
-
-    # only meaningful when trunk() resolved (see the TRUNK case)
-    test "$trunk_ok" = 1; and test "$ahead" -gt 0
-    and printf ' %s' (set_color cyan)"Ahead $ahead$reset"
-    test "$trunk_ok" = 1; and test "$behind" -gt 0
-    and printf ' %s' (set_color cyan)"Behind $behind$reset"
-
-end
-
-# Renders @'s status indicators (conflict/divergent/empty/immutable/
-# modified/added/deleted) joined by spaces. Consumes the
-# $__moonstep_jj_raw cache; runs the query itself only when the cache
-# is empty.
-function __moonstep_jj_status
-    set -f reset (set_color reset)
-
-    if not set -q __moonstep_jj_raw[1]
-        __moonstep_jj_query | read -lz raw
-        set __moonstep_jj_raw $raw
-    end
-
-    set -f conflict 0
-    set -f divergent 0
-    set -f empty 0
-    set -f immutable 0
-    set -f modified 0
-    set -f added 0
-    set -f deleted 0
-    set -f conflicted_files 0
-
-    for line in (string split --no-empty \n -- $__moonstep_jj_raw)
-        set -f parts (string split \t -- $line)
-        if test "$parts[1]" = AT
-            test "$parts[4]" = 1; and set conflict 1
-            test "$parts[5]" = 1; and set divergent 1
-            test "$parts[6]" = 1; and set empty 1
-            test "$parts[7]" = 1; and set immutable 1
-            set modified $parts[8]
-            set added $parts[9]
-            set deleted $parts[10]
-            set conflicted_files $parts[11]
-            break
-        end
-    end
-
     set -f rendered
 
-    test "$conflict" -eq 1
+    if test -n "$bookmarks"
+        set --append rendered (set_color bryellow)"$bookmarks"
+    else
+        set --append rendered (set_color bryellow)"$change_id"
+    end
+
+    # Without a real trunk, the ahead count spans all of history.
+    if test "$has_trunk" = 1
+        test "$ahead" -gt 0
+        and set --append rendered (set_color cyan)"Ahead $ahead$reset"
+        test "$behind" -gt 0
+        and set --append rendered (set_color cyan)"Behind $behind$reset"
+    end
+
+    test "$conflict" = 1
     and set --append rendered (set_color brred)"!!$reset"
-    test "$conflict" -eq 1; and test "$conflicted_files" -gt 0
+    test "$conflict" = 1; and test "$conflicted_files" -gt 0
     and set --append rendered (set_color brred)"C$conflicted_files$reset"
 
-    # divergent (same change ID, multiple commits)
-    test "$divergent" -eq 1
+    test "$divergent" = 1
     and set --append rendered (set_color brred)"?$reset"
 
-    # empty (no file changes in @)
-    test "$empty" -eq 1
+    test "$empty" = 1
     and set --append rendered (set_color brblack)"(empty)$reset"
 
-    # immutable (on a commit that can't be rewritten)
-    test "$immutable" -eq 1
+    test "$immutable" = 1
     and set --append rendered (set_color brblue)"◆$reset"
 
-    test "$modified" -gt 0
-    and set --append rendered (set_color bryellow)"~$modified$reset"
+    set -f modified_count (string match -ar M -- "$diff_statuses" | count)
+    test "$modified_count" -gt 0
+    and set --append rendered (set_color bryellow)"~$modified_count$reset"
 
-    test "$added" -gt 0
-    and set --append rendered (set_color brgreen)"+$added$reset"
+    set -f added_count (string match -ar A -- "$diff_statuses" | count)
+    test "$added_count" -gt 0
+    and set --append rendered (set_color brgreen)"+$added_count$reset"
 
-    test "$deleted" -gt 0
-    and set --append rendered (set_color brred)"-$deleted$reset"
+    set -f deleted_count (string match -ar D -- "$diff_statuses" | count)
+    test "$deleted_count" -gt 0
+    and set --append rendered (set_color brred)"-$deleted_count$reset"
+
+    # R and C are jj's renamed and copied statuses.
+    set -f moved_count (string match -ar '[RC]' -- "$diff_statuses" | count)
+    test "$moved_count" -gt 0
+    and set --append rendered (set_color brmagenta)"»$moved_count$reset"
 
     printf '%s' (string join ' ' $rendered)
-
 end
 
-# The single `jj log` subprocess behind the jj prompt; revset and
-# template follow the field layout in the section header above.
 function __moonstep_jj_query
-    # `concat` (not `separate`) preserves empty fields — `separate`
-    # collapses empty middle arguments, losing tab boundaries and
-    # shifting all subsequent field indices.
+    # Snapshotting @ is required; --ignore-working-copy would leave the
+    # file stats stale.
+    #
+    # `separate` would drop the empty fields and shift the later
+    # indices; `concat` keeps them.
     command jj log --no-graph --no-pager \
         --color=never \
-        -r '@ | trunk() | trunk()..@ | (::trunk() & ~::@)' \
+        -r '@' \
         -T '
-            if(self.contained_in("@"),
-                concat("AT",
-                    "\t", change_id.shortest(),
-                    "\t", local_bookmarks.join(","),
-                    "\t", if(conflict, "1", "0"),
-                    "\t", if(divergent, "1", "0"),
-                    "\t", if(empty, "1", "0"),
-                    "\t", if(immutable, "1", "0"),
-                    "\t", self.diff().files().filter(|f| f.status_char() == "M").len(),
-                    "\t", self.diff().files().filter(|f| f.status_char() == "A").len(),
-                    "\t", self.diff().files().filter(|f| f.status_char() == "D").len(),
-                    "\t", self.conflicted_files().len()
-                ),
-                if(self.contained_in("trunk()"),
-                    concat("TRUNK",
-                        "\t", self.bookmarks().map(|b| b.name()).join(","),
-                        "\t", if(self.root(), "1", "0")
-                    ),
-                    if(self.contained_in("::trunk() & ~::@"),
-                        "BEHIND",
-                        "AHEAD"
-                    )
-                )
-            ) ++ "\n"
+            concat(
+                change_id.shortest(),
+                "\t", local_bookmarks.join(","),
+                "\t", if(conflict, "1", "0"),
+                "\t", if(divergent, "1", "0"),
+                "\t", if(empty, "1", "0"),
+                "\t", if(immutable, "1", "0"),
+                "\t", self.diff().files().map(|f| f.status_char()).join(""),
+                "\t", self.conflicted_files().len(),
+                "\t", revset("(trunk()..@) ~ @").len(),
+                "\t", revset("::trunk() & ~::@").len(),
+                "\t", if(revset("trunk() ~ root()").len() == 1, "1", "0")
+            )
         ' 2>/dev/null
 end
