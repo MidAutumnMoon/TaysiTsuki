@@ -10,10 +10,12 @@ let
         ];
 
     luksDeviceName = "minato";
-
     luksDevice = "/dev/mapper/${luksDeviceName}";
 
     myUser = config.users.users."teapot".name;
+
+    rootSubvol = "/btrfs";
+    volatileSubvol = "/volatile";
 
 in
 
@@ -39,6 +41,11 @@ in
             fsType = "tmpfs";
             options = [ "defaults,mode=755,nosuid,nodev,size=100%" ];
         };
+        "${rootSubvol}" = {
+            device = luksDevice;
+            fsType = "btrfs";
+            options = [ "subvolid=5" "compress=zstd:1" "noatime" ];
+        };
         "/boot" = {
             device = "/dev/disk/by-uuid/3603-DD8C";
             fsType = "vfat";
@@ -60,7 +67,7 @@ in
             options = btrfsOption "persist";
             neededForBoot = true;
         };
-        "/volatile" = {
+        "${volatileSubvol}" = {
             device = luksDevice;
             fsType = "btrfs";
             options = btrfsOption "volatile";
