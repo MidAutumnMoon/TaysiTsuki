@@ -28,30 +28,20 @@ let
             ${lib.join "\n" lines}
         '';
 
+    forwardingRules = pkgs.writeText "forwarding-rules" ''
+        ${config.lore.domains.tailnet} 100.100.100.100
+    '';
+
 in
 
 {
-
-    networking.firewall.extraInputRules =
-        let inherit (config.lore.network) lan4 lan6 tailnet4 tailnet6; in
-        ''
-            ip saddr { ${lan4}, ${tailnet4} } tcp dport 53 counter accept
-            ip saddr { ${lan4}, ${tailnet4} } udp dport 53 counter accept
-            ip6 saddr { ${lan6}, ${tailnet6} } tcp dport 53 counter accept
-            ip6 saddr { ${lan6}, ${tailnet6} } udp dport 53 counter accept
-        '';
 
     services.dnscrypt-proxy = {
         enable = true;
         upstreamDefaults = false;
         package = pkgs.tsuki.dnscrypt;
         settings = rec {
-            listen_addresses = [
-                "127.0.0.1:53"
-                "[::1]:53"
-                "${umi.static_ip}:53"
-                "[${umi.static_ip6}]:53"
-            ];
+            listen_addresses = [ "[::]:53" ];
             server_names = lib.attrNames static;
             static = {
                 "doh-pub".stamp =
@@ -67,6 +57,7 @@ in
             # blocked_names' nesting
             cloaking_rules = "${cloakRules}";
             cloak_ttl = 60;
+            forwarding_rules = "${forwardingRules}";
             # sinks .local etc.; the Go default is false and
             # upstreamDefaults = false skips the example config
             block_undelegated = true;

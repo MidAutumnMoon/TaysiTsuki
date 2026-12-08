@@ -6,17 +6,22 @@ let
         apps
         machines
         domains
+        network
     ;
 
     umi = machines.umi;
     umiFqdn = "${umi.hostname}.${domains.im_418}";
+    umiTailnetFqdn = "${umi.hostname}.${domains.tailnet}";
 
     expected =
         let
             appAddr = app:
                 if app.cname == umiFqdn then umi.static_ip else app.ip;
         in
-            [ "${umiFqdn} ${umi.static_ip}" ]
+            [
+                "${umiFqdn} ${umi.static_ip}"
+                "${umiTailnetFqdn} ${umi.tailnet_ip}"
+            ]
             ++ (
                 ( with apps; homelab // tailnet )
                 |> lib.attrValues
@@ -28,10 +33,9 @@ let
         runtimeInputs = with pkgs; [
             gawk
             jq
-            systemd
             tailscale
         ];
-        text = ''
+        text = /*sh*/ ''
             fail=0
 
             check() {
@@ -45,25 +49,12 @@ let
                 fi
             }
 
-            # resolvectl puts extra servers on unlabeled continuation
-            # lines, so scan the whole Global block for address-like
-            # tokens instead of trusting labeled lines
-            global=$(
-                { resolvectl status || true; } \
-                    | awk '/^Global/ {g = 1; next} /^Link/ {g = 0} g'
+            ns=$(
+                { awk '/^nameserver[[:space:]]+/ { print $2 }' /etc/resolv.conf || true; } \
+                    | xargs
             )
-            v4=$(
-                { grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' <<<"$global" || true; } \
-                    | sort -u | xargs
-            )
-            v6=$(
-                { grep -oE '([0-9a-fA-F]{0,4}:){2,}[0-9A-Za-z:.]*' <<<"$global" || true; } \
-                    | sort -u | xargs
-            )
-            check "resolved global DNS is 127.0.0.1 only" "got: ''${v4:-none}" \
-                [ "$v4" = "127.0.0.1" ]
-            check "resolved global has no other address" "got: ''${v6:-none}" \
-                [ -z "$v6" ]
+            check "resolv.conf points to loopback only" "got: ''${ns:-none}" \
+                [ "$ns" = "127.0.0.1 ::1" ]
 
             while read -r fqdn ip; do
                 [ -n "$fqdn" ] || continue
@@ -83,18 +74,13 @@ let
             state=$(jq -r '.BackendState // empty' <<<"$ts" || true)
             check "tailscale backend is running" "state: $state" \
                 [ "$state" = "Running" ]
-            check "exit node route advertised" \
-                "Self.AllowedIPs: $(jq -r '.Self.AllowedIPs // [] | join(", ")' <<<"$ts")" \
-                jq -e '(.Self.AllowedIPs // []) | index("0.0.0.0/0")' <<<"$ts"
-
-            # these checks mirror the tailnet dns config in
-            # infra/tailscale.tf, so update them together
-            tsdns=$(resolvectl dns tailscale0 2>/dev/null || true)
-            check "tailscale0 link carries quad-100" "got: ''${tsdns:-none}" \
-                grep -q "100.100.100.100" <<<"$tsdns"
-            tsdom=$(resolvectl domain tailscale0 2>/dev/null || true)
-            check "tailscale0 link routes ~. (dns capture live)" "got: ''${tsdom:-none}" \
-                grep -qE '(^|[[:space:]])~\.' <<<"$tsdom"
+            allowed=$(jq -r '.Self.AllowedIPs // [] | join(", ")' <<<"$ts")
+            check "lan4 subnet route approved" "Self.AllowedIPs: $allowed" \
+                jq -e '(.Self.AllowedIPs // []) | index("${network.lan4}")' <<<"$ts"
+            check "lan6 subnet route approved" "Self.AllowedIPs: $allowed" \
+                jq -e '(.Self.AllowedIPs // []) | index("${network.lan6}")' <<<"$ts"
+            check "exit node disabled" "Self.AllowedIPs: $allowed" \
+                jq -e '((.Self.AllowedIPs // []) | index("0.0.0.0/0") == null) and ((.Self.AllowedIPs // []) | index("::/0") == null)' <<<"$ts"
 
             if getent ahostsv4 something-invalid.local >/dev/null 2>&1; then
                 echo "FAIL: invalid .local name fails (getent returned an address)"

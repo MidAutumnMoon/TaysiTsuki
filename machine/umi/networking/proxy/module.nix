@@ -7,7 +7,6 @@ let
         domains
         apps
     ;
-    umi = config.lore.machines.umi;
 
     clashApiAddr = "127.0.0.1:${toString ports.clashApi}";
 
@@ -19,7 +18,7 @@ in {
 
     imports = [
         ./dashboard.nix
-        ./tproxy.nix
+        ./sfi.nix
     ];
 
     sops.secrets =
@@ -34,26 +33,17 @@ in {
 
     passthru.singboxLore =
         let
+            umiFqdn = "${config.lore.machines.umi.hostname}.${domains.im_418}";
             noproxy = with lib;
-                apps.homelab
+                (apps.homelab // apps.tailnet)
                 |> attrValues |> map (val: val.fqdn)
-                |> appendElem "local"
-                |> concatMapStringsSep " " (v: "\"${v}\"")
-                |> (v: "[ ${v} ]");
-            tailnetDomains = with lib;
-                apps.tailnet
-                |> attrValues |> map (val: val.fqdn)
-                |> appendElem domains.im_418_ts
+                |> (list: [ umiFqdn ] ++ list ++ [ domains.tailnet "local" ])
                 |> concatMapStringsSep " " (v: "\"${v}\"")
                 |> (v: "[ ${v} ]");
         in pkgs.writeText "sing-box-lore.nix" ''
             {
                 listenPort = ${toString ports.proxy};
-                tproxyPort = ${toString ports.tproxy};
-                lanIp = "${umi.static_ip}";
-                tailnetIp = "${umi.tailnet_ip}";
                 noproxyDomains = ${noproxy};
-                tailnetDomains = ${tailnetDomains};
                 clashApiAddr = "${clashApiAddr}";
 
                 # :: string -> path
@@ -102,21 +92,9 @@ in {
                 [ "private_secrets:${secrets.secrets--sing.path}" ];
             DynamicUser = true;
             Nice = -10;
-            # network-online covers the dhcpv4 address bind.
-            # tailscale0 is not networkd-managed, so the tailnet
-            # dns bind still races tailscaled and needs unlimited
-            # retries at 2s spacing (the start-rate limit is
-            # disabled below)
             Restart = "on-failure";
             RestartSec = "2s";
-            AmbientCapabilities = [
-                "CAP_NET_ADMIN"
-                "CAP_NET_BIND_SERVICE"
-            ];
         };
-        # [Service]-level StartLimitIntervalSec is ignored by systemd;
-        # the start-rate burst limit is a unit-level knob
-        startLimitIntervalSec = 0;
         # nss-systemd synthesizes the DynamicUser's passwd entry only
         # while the unit is registered, so home lookups race it and
         # intermittently fail ("cannot determine user's home
@@ -128,9 +106,6 @@ in {
         };
         wantedBy = [ "multi-user.target" ];
         requires = [ "sops-install-secrets.service" ];
-        # the dns engine's local upstream is dnscrypt. the
-        # tailnet's dns is captured into this service, so a
-        # premature start fails every client until dnscrypt boots
         after = [
             "network-online.target"
             "dnscrypt-proxy.service"
@@ -138,13 +113,5 @@ in {
         ];
         wants = [ "network-online.target" ];
     };
-
-    # tcp only: the SOCKS UDP association is deliberately not
-    # exposed. no v6: the mixed inbound is v4-only (loopback + lan)
-    networking.firewall.extraInputRules =
-        let inherit (config.lore.network) lan4 tailnet4; in
-        ''
-            ip saddr { ${lan4}, ${tailnet4} } tcp dport ${toString ports.proxy} counter accept
-        '';
 
 }

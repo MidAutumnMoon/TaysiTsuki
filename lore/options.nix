@@ -36,8 +36,7 @@ in
                     readOnly = true;
                 };
                 # not readOnly: a null default plus per-machine values
-                # would count as multiple definitions. the consumers
-                # (tproxy device sets) assert non-null themselves
+                # would count as multiple definitions
                 options.tailnet_ip = mkOption {
                     type = with types; nullOr str;
                     default = null;

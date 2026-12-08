@@ -1,13 +1,8 @@
-{ lib, config, ... }:
+{ config, ... }:
 
 let
 
-    inherit (config.lore)
-        machines
-        network
-    ;
-
-    umi = machines.umi;
+    inherit (config.lore) network;
 
 in {
 
@@ -15,54 +10,44 @@ in {
         hostName = lore.machines.umi.hostname;
         proxy.default = "http://localhost:${toString lore.ports.proxy}";
         useDHCP = false;
+        resolvconf.enable = false;
 
         firewall.extraInputRules =
-            let inherit (network) lan4 lan6 tailnet4 tailnet6; in
-            ''
-                ip saddr { ${lan4}, ${tailnet4} } tcp dport 22 counter accept
-                ip6 saddr { ${lan6}, ${tailnet6} } tcp dport 22 counter accept
-                ip saddr { ${lan4}, ${tailnet4} } tcp dport { 80, 443 } counter accept
-                ip6 saddr { ${lan6}, ${tailnet6} } tcp dport { 80, 443 } counter accept
-                ip saddr { ${lan4}, ${tailnet4} } udp dport 443 counter accept
-                ip6 saddr { ${lan6}, ${tailnet6} } udp dport 443 counter accept
+            let
+                inherit (network) lan4 lan6 tailnet4 tailnet6;
+                tsIface = services.tailscale.interfaceName;
+                # tcp only for proxy: SOCKS5 UDP associate stays unexposed
+                tcpPorts = "22, 53, 80, 443, ${toString lore.ports.proxy}";
+            in ''
+                iifname "enp2s0" ip saddr ${lan4} tcp dport { ${tcpPorts} } counter accept
+                iifname "enp2s0" ip6 saddr ${lan6} tcp dport { ${tcpPorts} } counter accept
+                iifname "enp2s0" ip saddr ${lan4} udp dport 53 counter accept
+                iifname "enp2s0" ip6 saddr ${lan6} udp dport 53 counter accept
+
+                iifname "${tsIface}" ip saddr ${tailnet4} tcp dport { ${tcpPorts} } counter accept
+                iifname "${tsIface}" ip6 saddr ${tailnet6} tcp dport { ${tcpPorts} } counter accept
+                iifname "${tsIface}" ip saddr ${tailnet4} udp dport 53 counter accept
+                iifname "${tsIface}" ip6 saddr ${tailnet6} udp dport 53 counter accept
             '';
     };
+
+    environment.etc."resolv.conf".text = ''
+        nameserver 127.0.0.1
+        nameserver ::1
+        options edns0
+    '';
+
+    services.resolved.enable = false;
 
     systemd.network.networks."10-enp2s0" = {
         name = "enp2s0";
         DHCP = "yes";
-        # Address-bound services listen on both the DHCPv4 and RA
-        # addresses. wait-online defaults to family "any" and state
-        # "degraded", so link-local or IPv6-only connectivity can
-        # signal online. Require both families and a routable state.
-        linkConfig.RequiredForOnline = "routable";
-        linkConfig.RequiredFamilyForOnline = "both";
-        networkConfig.DNSSEC = "no";
+        dhcpV4Config.UseDNS = false;
+        dhcpV6Config.UseDNS = false;
+        ipv6AcceptRAConfig.UseDNS = false;
     };
 
-    # bind() fails with EADDRNOTAVAIL while an address is
-    # DAD-tentative, and routable only proves one ready address
-    # per family, so network-online cannot gate binds on RA
-    # addresses by itself. The ULA is EUI-64 from the NIC MAC on
-    # a wired lan, so the duplicate DAD would catch is a cloned
-    # MAC.
-    boot.kernel.sysctl."net.ipv6.conf.enp2s0.accept_dad" = 0;
-
-    services.resolved.settings.Resolve = {
-        DNS = [ "127.0.0.1" ];
-        FallbackDNS = [ ];
-        Cache = false;
-    };
-
-    # trusted-only: no wildcard bind
-    services.caddy = {
-        openFirewall = false;
-        virtualHosts."im_418".listenAddresses = lib.mkForce [
-            "127.0.0.1" "::1"
-            umi.static_ip umi.static_ip6
-        ];
-    };
-
+    services.caddy.openFirewall = false;
     services.openssh.openFirewall = false;
 
 }

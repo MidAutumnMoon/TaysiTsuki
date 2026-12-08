@@ -63,7 +63,7 @@ in
     services.caddy.virtualHosts."im_418".extraConfig = ''
         @sillytavern {
             host ${tvDomain}
-            client_ip private_ranges
+            client_ip private_ranges ${lore.network.tailnet4}
         }
         handle @sillytavern {
             @st_static {

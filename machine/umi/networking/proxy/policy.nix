@@ -63,8 +63,6 @@ in rec {
     };
 
     __dnsServers = {
-        # dnscrypt on the loopback; type "local" would resolve via
-        # the host stub -> quad-100 -> back here: a cycle
         local = {
             tag = "DNS Local";
             type = "udp";
@@ -75,7 +73,6 @@ in rec {
             tag = "DNS Cloudflare";
             type = "https";
             server = "cloudflare-dns.com";
-            # bootstrap via the local server, never quad-100: same cycle
             domain_resolver.server = __dnsServers.local.tag;
             detour = __groups.proxy.tag;
         };
@@ -85,7 +82,7 @@ in rec {
 
     dns.rules = [
         {
-            domain_suffix = lore.noproxyDomains ++ lore.tailnetDomains;
+            domain_suffix = lore.noproxyDomains;
             rule_set = getTags <| __geositeRuleset.china;
             disable_cache = true;
             server = __dnsServers.local.tag;
@@ -95,43 +92,12 @@ in rec {
     dns.final = __dnsServers.cloudflare.tag;
 
     __inbounds = {
-        # no wildcard bind: the firewall decides who is trusted
         main = {
             type = "mixed";
             tag = "Inbound Main";
-            listen = "127.0.0.1";
+            listen = "::";
             listen_port = lore.listenPort;
             reuse_addr = true;
-        };
-        main_lan = {
-            type = "mixed";
-            tag = "Inbound Main Lan";
-            listen = lore.lanIp;
-            listen_port = lore.listenPort;
-            reuse_addr = true;
-        };
-        tproxy_tcp = {
-            type = "tproxy";
-            tag = "Inbound Tproxy Tcp";
-            network = "tcp";
-            listen = "::";
-            listen_port = lore.tproxyPort;
-        };
-        tproxy_udp = {
-            type = "tproxy";
-            tag = "Inbound Tproxy Udp";
-            network = "udp";
-            listen = "::";
-            listen_port = lore.tproxyPort;
-        };
-        # dns entry point for tailnet clients (dns capture, see
-        # infra/tailscale.tf); the port-53 route rule hijacks it
-        # into the dns engine
-        tailnet_dns = {
-            type = "direct";
-            tag = "Inbound Tailnet Dns";
-            listen = lore.tailnetIp;
-            listen_port = 53;
         };
     };
 
@@ -146,15 +112,6 @@ in rec {
                 strategy = "prefer_ipv4";
                 disable_cache = true;
             };
-        };
-        tailscale = {
-            type = "direct";
-            tag = "Outbound Tailscale Interface";
-            domain_resolver = {
-                server = __dnsServers.local.tag;
-                disable_cache = true;
-            };
-            bind_interface = "tailscale0";
         };
     } // nodeByName;
 
@@ -219,7 +176,6 @@ in rec {
             ]) ++ [ "Outbound Direct" ];
         };
 
-        # direct / tailscale are routing destinations, not proxy choices
         proxy_all_outbounds = {
             type = "selector";
             tag = "Proxy All Outbounds";
@@ -285,7 +241,6 @@ in rec {
 
     route = {
         final = __groups.proxy.tag;
-        auto_detect_interface = true;
         # outbound server addresses must never resolve through a
         # detoured server. a node domain resolved by the doh that
         # detours through that node is a cycle sing-box rejects
@@ -305,11 +260,6 @@ in rec {
         }
 
         {
-            port = 53;
-            action = "hijack-dns";
-        }
-
-        {
             rule_set = [
                 __3pRuleset.skk.tag
                 __3pRuleset.antiAD.tag
@@ -325,7 +275,7 @@ in rec {
                 "fd7a:115c:a1e0::/48"
                 "100.64.0.0/10"
             ];
-            outbound = __outs.tailscale.tag;
+            outbound = __outs.direct.tag;
         }
         {
             ip_is_private = true;
@@ -334,10 +284,6 @@ in rec {
         {
             domain_suffix = lore.noproxyDomains;
             outbound = __outs.direct.tag;
-        }
-        {
-            domain_suffix = lore.tailnetDomains;
-            outbound = __outs.tailscale.tag;
         }
 
         {
@@ -368,8 +314,7 @@ in rec {
             outbound = __groups.proxy_japan.tag;
         }
 
-        # no geoip-us: the phone's bare-ip flows belong on the
-        # dual-stack default (final)
+        # bare-ip flows belong on the dual-stack default (final)
         {
             domain_suffix = [
                 "f95zone.to"

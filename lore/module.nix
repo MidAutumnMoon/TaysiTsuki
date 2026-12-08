@@ -20,11 +20,6 @@
         };
         phia = {};
 
-        iphone = {
-            tailnet_ip = "100.117.156.47";
-            tailnet_ip6 = "fd7a:115c:a1e0::4901:9c2f";
-        };
-
         # openwrt, not a NixOS machine: declared here only for
         # its address
         router = {
@@ -39,7 +34,6 @@
 
     lore.ports = {
         proxy = 7890;
-        tproxy = 7891;
         torrent = 9094;
         qbitwebui = 9095;
         clashApi = 9097;
@@ -56,9 +50,9 @@
         magpieWeb = 3430;
     };
 
-    lore.domains = rec {
+    lore.domains = {
         "im_418" = "418.im";
-        "im_418_ts" = "tailscale.${im_418}";
+        "tailnet" = "fin-orfe.ts.net";
     };
 
     lore.network = {

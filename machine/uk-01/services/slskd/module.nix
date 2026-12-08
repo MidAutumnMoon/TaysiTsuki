@@ -50,7 +50,7 @@ in {
     services.caddy.virtualHosts."im_418".extraConfig = ''
         @slskdwebui {
             host ${config.lore.apps.tailnet.slskd_dashboard.fqdn}
-            client_ip private_ranges
+            client_ip private_ranges ${config.lore.network.tailnet4}
         }
         handle @slskdwebui {
             reverse_proxy http://localhost:${toString
