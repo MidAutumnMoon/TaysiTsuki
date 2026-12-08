@@ -2,15 +2,18 @@
 
 let
 
-    btrfsOption = subvol: [
-        "subvol=${subvol}"
-        "compress-force=zstd"
-        "noatime"
-    ];
+    btrfsOption =
+         subvol: [
+            "subvol=${subvol}"
+            "compress-force=zstd:1"
+            "noatime"
+        ];
 
     luksDeviceName = "minato";
 
     luksDevice = "/dev/mapper/${luksDeviceName}";
+
+    myUser = config.users.users."teapot".name;
 
 in
 
@@ -36,12 +39,6 @@ in
             fsType = "tmpfs";
             options = [ "defaults,mode=755,nosuid,nodev,size=100%" ];
         };
-        # scratchpad
-        "/home/teapot/z" = {
-            device = "none";
-            fsType = "tmpfs";
-            options = [ "defaults,mode=777,size=100%,noatime,noswap" ];
-        };
         "/boot" = {
             device = "/dev/disk/by-uuid/3603-DD8C";
             fsType = "vfat";
@@ -57,41 +54,33 @@ in
             fsType = "btrfs";
             options = btrfsOption "var-lib";
         };
-        "/var/lib/.snapshots" = {
-            device = luksDevice;
-            fsType = "btrfs";
-            options = btrfsOption "var-lib-snapshot";
-        };
-        "/var/log" = {
-            device = luksDevice;
-            fsType = "btrfs";
-            options = btrfsOption "var-log";
-        };
         "/persist" = {
             device = luksDevice;
             fsType = "btrfs";
             options = btrfsOption "persist";
             neededForBoot = true;
         };
-        "/persist/.snapshots" = {
+        "/volatile" = {
             device = luksDevice;
             fsType = "btrfs";
-            options = btrfsOption "persist-snapshot";
+            options = btrfsOption "volatile";
+            neededForBoot = true;
+        };
+        "/srv" = {
+            device = luksDevice;
+            fsType = "btrfs";
+            options = btrfsOption "srv";
         };
         "/home" = {
             device = luksDevice;
             fsType = "btrfs";
             options = btrfsOption "home";
         };
-        "/home/.snapshots" = {
-            device = luksDevice;
-            fsType = "btrfs";
-            options = btrfsOption "home-snapshot";
-        };
-        "/srv" = {
-            device = luksDevice;
-            fsType = "btrfs";
-            options = btrfsOption "srv";
+        # scratchpad, save nvme rw
+        "/home/${myUser}/z" = {
+            device = "none";
+            fsType = "tmpfs";
+            options = [ "defaults,mode=777,size=100%,noatime,noswap" ];
         };
     };
 
@@ -102,5 +91,18 @@ in
     services.udev.extraRules = ''
         ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/scheduler}="none"
     '';
+
+    preservation.enable = true;
+
+    preservation.preserveAt."/volatile" = {
+        directories = [
+            "/var/log"
+        ];
+        users.${myUser} = {
+            directories = [
+                { directory = ".cache"; mode = "0700"; }
+            ];
+        };
+    };
 
 }
