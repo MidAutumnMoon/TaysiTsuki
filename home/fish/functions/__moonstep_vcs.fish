@@ -39,9 +39,7 @@ end
 # untracked/behind/ahead) joined by spaces.
 # Adapted from tide.fish's _tide_item_git.fish.
 #
-# Porcelain v1: column 1 is the index, column 2 the working tree, and
-# "." means a space — hence `^[ADMR]` matches staged and `^.[ADMR]`
-# dirty.
+# Porcelain v1: column 1 is the index, column 2 the working tree.
 function __moonstep_git_status
     set -f reset (set_color reset)
     set -f git_cmd git --no-optional-locks
@@ -65,22 +63,26 @@ function __moonstep_git_status
     and set --append rendered (set_color brmagenta)"Stash $n$reset"
 
     # conflict
-    set -l n (string match -r '^(DD|AU|UD|UA|DU|AA|UU)' $git_status | count)
+    set -l conflict_pattern '^(?:DD|AU|UD|UA|DU|AA|UU)'
+    set -l n (string match -r $conflict_pattern $git_status | count)
     test "$n" -gt 0
     and set --append rendered (set_color brred)"!!$n$reset"
 
+    # Unmerged entries can also match the staged/dirty columns.
+    set -f non_conflict_status (string match -rv $conflict_pattern $git_status)
+
     # staged
-    set -l n (string match -r '^[ADMR]' $git_status | count)
+    set -l n (string match -r '^[ACDMRT]' $non_conflict_status | count)
     test "$n" -gt 0
     and set --append rendered (set_color brgreen)"+$n$reset"
 
     # dirty
-    set -l n (string match -r '^.[ADMR]' $git_status | count)
+    set -l n (string match -r '^.[ACDMRT]' $non_conflict_status | count)
     test "$n" -gt 0
     and set --append rendered (set_color bryellow)"~$n$reset"
 
     # untracked
-    set -l n (string match -r '^\?\?' $git_status | count)
+    set -l n (string match -r '^\?\?' $non_conflict_status | count)
     test "$n" -gt 0
     and set --append rendered (set_color brblue)"?$n$reset"
 
