@@ -24,4 +24,13 @@ in
         CARGO_HOME = "$XDG_DATA_HOME/cargo";
     };
 
+    xdg_data."cargo/config.toml".text = /* toml */ ''
+        [build]
+        build-dir = "/home/teapot/.cache/cargo/{workspace-path-hash}"
+
+        # Save some spaces for binaries.
+        [profile.dev.package."*"]
+        debug = false
+    '';
+
 }

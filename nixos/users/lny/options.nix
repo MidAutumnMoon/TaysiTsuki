@@ -77,7 +77,14 @@ in
         default = {};
         description = ''
             Files to be placed relative to $XDG_CONFIG_HOME.
-            The "{{ config }}" template is automatically applied.
+        '';
+    };
+
+    options."xdg_data" = mkOption {
+        type = types.attrsOf fileMod;
+        default = {};
+        description = ''
+            Files to be placed relative to $XDG_DATA_HOME.
         '';
     };
 
@@ -109,8 +116,9 @@ in
     };
 
     config.__rawFiles = lib.mkMerge [
-        ( config.home |> withPrefix "{{ home }}" )
-        ( config.xdg_config |> withPrefix "{{ config }}" )
+        (config.home |> withPrefix "{{ home }}")
+        (config.xdg_config |> withPrefix "{{ config }}")
+        (config.xdg_data |> withPrefix "{{ data }}")
     ];
 
     config.xdg_config."environment.d/10-lny.conf".text =
