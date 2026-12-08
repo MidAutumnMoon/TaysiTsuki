@@ -88,6 +88,14 @@ in
         '';
     };
 
+    options."xdg_cache" = mkOption {
+        type = types.attrsOf fileMod;
+        default = {};
+        description = ''
+            Files to be placed relative to $XDG_CACHE_HOME.
+        '';
+    };
+
     # Packages options
 
     options."packages" = mkOption {
@@ -119,6 +127,7 @@ in
         (config.home |> withPrefix "{{ home }}")
         (config.xdg_config |> withPrefix "{{ config }}")
         (config.xdg_data |> withPrefix "{{ data }}")
+        (config.xdg_cache |> withPrefix "{{ cache }}")
     ];
 
     config.xdg_config."environment.d/10-lny.conf".text =

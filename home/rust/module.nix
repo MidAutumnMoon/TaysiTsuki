@@ -21,12 +21,12 @@ in
     ];
 
     envvars = {
-        CARGO_HOME = "$XDG_DATA_HOME/cargo";
+        CARGO_HOME = "$XDG_CACHE_HOME/cargo";
     };
 
-    xdg_data."cargo/config.toml".text = /* toml */ ''
+    xdg_cache."cargo/config.toml".text = /* toml */ ''
         [build]
-        build-dir = "/home/teapot/.cache/cargo/{workspace-path-hash}"
+        build-dir = "/home/teapot/.cache/cargo-build/{workspace-path-hash}"
 
         # Save some spaces for binaries.
         [profile.dev.package."*"]
