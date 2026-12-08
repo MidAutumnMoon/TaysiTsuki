@@ -7,7 +7,7 @@ A NixOS config repo. Flake at the root. Machines in `machine/`, shared modules i
 ## How to Work Here
 
 - To find a machine's config: look in `machine/<name>/`.
-- To find a module option: grep in `nixos/` or `tsukilib/`.
+- To find a module option: grep in `nixos/` or `lib/`.
 - To find a package definition: look in `packages/`, or `rust/` for the Rust crates.
 - Secrets are in `sops/`, encrypted. Don't try to read encrypted blobs.
 - Don't run `nix flake show`.

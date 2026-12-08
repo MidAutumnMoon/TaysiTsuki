@@ -77,7 +77,7 @@
 
     outputs = { self, nixpkgs, ... } @ flakes: let
 
-        lib = nixpkgs.lib.extend ( import ./tsukilib );
+        lib = nixpkgs.lib.extend (import ./lib);
 
         pkgsBrew = lib.brewNixpkgs nixpkgs {
             config = { allowUnfree = true; };
