@@ -112,4 +112,25 @@ in
         };
     };
 
+    systemd.tmpfiles.rules = [
+        "d /${rootSubvol}/snapshots 0750 root btrbk -"
+    ];
+
+    services.btrbk.instances.local = {
+        onCalendar = "hourly";
+        settings = {
+            timestamp_format = "long";
+
+            snapshot_preserve_min = "4d";
+            snapshot_preserve = "no";
+
+            volume."${rootSubvol}" = {
+                snapshot_dir = "snapshots";
+                subvolume.home = {};
+                subvolume.srv = {};
+                subvolume.var-lib = {};
+            };
+        };
+    };
+
 }
