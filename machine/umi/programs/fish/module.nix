@@ -9,7 +9,6 @@
         "sys" = "systemctl";
         "ca" = "cargo";
         "n" = "nix";
-        "j" = "jj";
     };
 
     programs.fish.init = /* fish */ ''

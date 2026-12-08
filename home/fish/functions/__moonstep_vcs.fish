@@ -174,12 +174,7 @@ function __moonstep_jujutsu
 end
 
 function __moonstep_jj_query
-    # Snapshotting @ is required; --ignore-working-copy would leave the
-    # file stats stale.
-    #
-    # `separate` would drop the empty fields and shift the later
-    # indices; `concat` keeps them.
-    command jj log --no-graph --no-pager \
+    command jj log --no-integrate-operation --no-graph --no-pager \
         --color=never \
         -r '@' \
         -T '
@@ -192,8 +187,8 @@ function __moonstep_jj_query
                 "\t", if(immutable, "1", "0"),
                 "\t", self.diff().files().map(|f| f.status_char()).join(""),
                 "\t", self.conflicted_files().len(),
-                "\t", revset("(trunk()..@) ~ @").len(),
-                "\t", revset("::trunk() & ~::@").len(),
+                "\t", revset("trunk()..@-").len(),
+                "\t", revset("@..trunk()").len(),
                 "\t", if(revset("trunk() ~ root()").len() == 1, "1", "0")
             )
         ' 2>/dev/null
