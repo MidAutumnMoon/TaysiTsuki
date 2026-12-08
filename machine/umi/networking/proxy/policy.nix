@@ -1,7 +1,7 @@
 {
     # :: path
     # :: path
-    loreFile,
+    almanacFile,
     secretsFile,
 }:
 
@@ -18,7 +18,7 @@ let
         listToAttrs
     ;
 
-    lore = import loreFile;
+    almanac = import almanacFile;
     secrets = import secretsFile;
 
     # :: string -> ( string -> path ) -> string -> rule_set object
@@ -57,7 +57,7 @@ in rec {
     experimental = {
         cache_file.enabled = true;
         clash_api = {
-            external_controller = lore.clashApiAddr;
+            external_controller = almanac.clashApiAddr;
             secret = secrets.clash_api_secret;
         };
     };
@@ -82,7 +82,7 @@ in rec {
 
     dns.rules = [
         {
-            domain_suffix = lore.noproxyDomains;
+            domain_suffix = almanac.noproxyDomains;
             rule_set = getTags <| __geositeRuleset.china;
             disable_cache = true;
             server = __dnsServers.local.tag;
@@ -96,7 +96,7 @@ in rec {
             type = "mixed";
             tag = "Inbound Main";
             listen = "::";
-            listen_port = lore.listenPort;
+            listen_port = almanac.listenPort;
             reuse_addr = true;
         };
     };
@@ -207,7 +207,7 @@ in rec {
     };
 
     __geositeRuleset = {
-        china = mkRulesets "Geosite" lore.geositeDataOf [
+        china = mkRulesets "Geosite" almanac.geositeDataOf [
             "alibaba"
             "baidu"
             "bilibili"
@@ -225,18 +225,18 @@ in rec {
             "category-cdn-cn"
             "huaweicloud"
         ];
-        japan = mkRulesets "Geosite" lore.geositeDataOf [
+        japan = mkRulesets "Geosite" almanac.geositeDataOf [
             "dlsite"
             "pixiv"
             "dmm"
         ];
-        manual_select = mkRulesets "Geosite" lore.geositeDataOf [
+        manual_select = mkRulesets "Geosite" almanac.geositeDataOf [
             "ehentai"
         ];
     };
 
     __geoipRuleset = {
-        cn = mkRuleset "Geoip" lore.geoipDataOf "cn";
+        cn = mkRuleset "Geoip" almanac.geoipDataOf "cn";
     };
 
     route = {
@@ -282,7 +282,7 @@ in rec {
             outbound = __outs.direct.tag;
         }
         {
-            domain_suffix = lore.noproxyDomains;
+            domain_suffix = almanac.noproxyDomains;
             outbound = __outs.direct.tag;
         }
 

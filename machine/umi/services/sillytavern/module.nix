@@ -2,8 +2,8 @@
 
 let
 
-    inherit (config) lore;
-    tvDomain = lore.apps.homelab.sillytavern.fqdn;
+    inherit (config) almanac;
+    tvDomain = almanac.apps.homelab.sillytavern.fqdn;
 in
 
 {
@@ -12,7 +12,7 @@ in
         enable = true;
         listenAddressIPv6 = "::1";
         listenAddressIPv4 = "127.0.0.1";
-        port = lore.ports.sillytavern;
+        port = almanac.ports.sillytavern;
         package = pkgs.tsuki.sillytavern;
     };
 
@@ -63,7 +63,7 @@ in
     services.caddy.virtualHosts."im_418".extraConfig = ''
         @sillytavern {
             host ${tvDomain}
-            client_ip private_ranges ${lore.network.tailnet4}
+            client_ip private_ranges ${almanac.network.tailnet4}
         }
         handle @sillytavern {
             @st_static {
@@ -73,7 +73,7 @@ in
                 Cache-Control "public, max-age=600"
                 defer
             }
-            reverse_proxy http://127.0.0.1:${toString lore.ports.sillytavern}
+            reverse_proxy http://127.0.0.1:${toString almanac.ports.sillytavern}
         }
     '';
 }

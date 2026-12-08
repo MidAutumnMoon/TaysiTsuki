@@ -2,7 +2,7 @@
 
 let
 
-    inherit (config.lore)
+    inherit (config.almanac)
         ports
         domains
         apps
@@ -31,16 +31,16 @@ in {
             };
         };
 
-    passthru.singboxLore =
+    passthru.singboxAlmanac =
         let
-            umiFqdn = "${config.lore.machines.umi.hostname}.${domains.im_418}";
+            umiFqdn = "${config.almanac.machines.umi.hostname}.${domains.im_418}";
             noproxy = with lib;
                 (apps.homelab // apps.tailnet)
                 |> attrValues |> map (val: val.fqdn)
                 |> (list: [ umiFqdn ] ++ list ++ [ domains.tailnet "local" ])
                 |> concatMapStringsSep " " (v: "\"${v}\"")
                 |> (v: "[ ${v} ]");
-        in pkgs.writeText "sing-box-lore.nix" ''
+        in pkgs.writeText "sing-box-almanac.nix" ''
             {
                 listenPort = ${toString ports.proxy};
                 noproxyDomains = ${noproxy};
@@ -70,7 +70,7 @@ in {
             conf="$RUNTIME_DIRECTORY/config.json"
             nix-instantiate \
                 --eval --strict --json \
-                --arg "loreFile" "${config.passthru.singboxLore}" \
+                --arg "almanacFile" "${config.passthru.singboxAlmanac}" \
                 --arg "secretsFile" "$CREDENTIALS_DIRECTORY/private_secrets" \
                 "${./policy.nix}" \
             > "$conf"

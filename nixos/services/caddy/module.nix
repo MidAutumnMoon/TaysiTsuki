@@ -3,7 +3,7 @@
 let
 
     inherit ( config )
-        lore
+        almanac
     ;
 
     caddyCfg = config.services.caddy;
@@ -53,7 +53,7 @@ in
 
         services.caddy.virtualHosts."im_418" = {
             listenAddresses = [ "::" ];
-            hostName = "*.${lore.domains.im_418}";
+            hostName = "*.${almanac.domains.im_418}";
             extraConfig = lib.mkMerge [
                 (lib.mkBefore ''
                     import common

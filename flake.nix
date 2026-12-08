@@ -114,7 +114,7 @@
                 with flakes; [
                     sops-nix.nixosModules.default
                     preservation.nixosModules.default
-                    ./lore/module.nix
+                    ./almanac/module.nix
                 ]
                 ++ (lib.listAllModules ./nixos)
                 ++ (lib.listAllModules ./sops);

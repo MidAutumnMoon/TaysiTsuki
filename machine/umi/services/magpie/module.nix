@@ -2,9 +2,9 @@
 
 let
 
-    inherit (config) lore;
+    inherit (config) almanac;
 
-    inherit (lore) ports apps;
+    inherit (almanac) ports apps;
 
     fqdn = apps.homelab.magpie.fqdn;
 

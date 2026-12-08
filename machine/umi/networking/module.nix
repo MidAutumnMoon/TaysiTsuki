@@ -2,13 +2,13 @@
 
 let
 
-    inherit (config.lore) network;
+    inherit (config.almanac) network;
 
 in {
 
     networking = with config; {
-        hostName = lore.machines.umi.hostname;
-        proxy.default = "http://localhost:${toString lore.ports.proxy}";
+        hostName = almanac.machines.umi.hostname;
+        proxy.default = "http://localhost:${toString almanac.ports.proxy}";
         useDHCP = false;
         resolvconf.enable = false;
 
@@ -17,7 +17,7 @@ in {
                 inherit (network) lan4 lan6 tailnet4 tailnet6;
                 tsIface = services.tailscale.interfaceName;
                 # tcp only for proxy: SOCKS5 UDP associate stays unexposed
-                tcpPorts = "22, 53, 80, 443, ${toString lore.ports.proxy}";
+                tcpPorts = "22, 53, 80, 443, ${toString almanac.ports.proxy}";
             in ''
                 iifname "enp2s0" ip saddr ${lan4} tcp dport { ${tcpPorts} } counter accept
                 iifname "enp2s0" ip6 saddr ${lan6} tcp dport { ${tcpPorts} } counter accept

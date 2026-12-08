@@ -2,7 +2,7 @@
 
 let
 
-    inherit (config) lore;
+    inherit (config) almanac;
     
     srvMnt = config.fileSystems."/srv".mountPoint;
     srvPool = "${srvMnt}/Pool";
@@ -16,7 +16,7 @@ in {
             # seems reasonable
             EnableInsightsCollector = true;
             Address = "127.0.0.1";
-            Port = lore.ports.navidrome;
+            Port = almanac.ports.navidrome;
             MusicFolder = "${srvPool}/Music";
             # default but without "albumartistid"
             PID.Album = "musicbrainz_albumid|album,albumversion,releasedate";
@@ -32,9 +32,9 @@ in {
 
     services.caddy.virtualHosts."im_418".extraConfig =
         ''
-            @music host ${lore.apps.homelab.navidrome.fqdn}
+            @music host ${almanac.apps.homelab.navidrome.fqdn}
             handle @music {
-                reverse_proxy http://127.0.0.1:${toString lore.ports.navidrome}
+                reverse_proxy http://127.0.0.1:${toString almanac.ports.navidrome}
             }
         '';
 

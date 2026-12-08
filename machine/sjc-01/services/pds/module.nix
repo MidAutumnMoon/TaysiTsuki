@@ -5,8 +5,8 @@
     services.bluesky-pds = {
         enable = true;
         settings = with config; {
-            PDS_PORT = lore.ports.pds;
-            PDS_HOSTNAME = lore.apps.public.pds.fqdn;
+            PDS_PORT = almanac.ports.pds;
+            PDS_HOSTNAME = almanac.apps.public.pds.fqdn;
             PDS_CRAWLERS = lib.concatStringsSep "," [
                 "https://bsky.network"
                 "https://relay.fire.hose.cam"
@@ -34,7 +34,7 @@
                 # multiple domains can be set, separated by commas.
                 #
                 # N.B. Each domain start with ".", may change in future.
-                "PDS_SERVICE_HANDLE_DOMAINS=.${lore.apps.public.pds.domain}"
+                "PDS_SERVICE_HANDLE_DOMAINS=.${almanac.apps.public.pds.domain}"
             ];
         };
 

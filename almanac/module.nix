@@ -6,12 +6,12 @@
         ./options.nix
     ];
 
-    lore.tsukiObservatory =
+    almanac.tsukiObservatory =
         "${config.users.users.teapot.home}/TaysiTsuki";
 
-    lore.pubkeys = lib.importJSON ./pubkeys.json;
+    almanac.pubkeys = lib.importJSON ./pubkeys.json;
 
-    lore.machines = {
+    almanac.machines = {
         umi = {
             static_ip = "10.0.1.30";
             static_ip6 = "fda1:ac04:d4f6:0:4af3:17ff:fe19:6f16";
@@ -32,7 +32,7 @@
         };
     };
 
-    lore.ports = {
+    almanac.ports = {
         proxy = 7890;
         torrent = 9094;
         qbitwebui = 9095;
@@ -50,22 +50,22 @@
         magpieWeb = 3430;
     };
 
-    lore.domains = {
+    almanac.domains = {
         "im_418" = "418.im";
         "tailnet" = "fin-orfe.ts.net";
     };
 
-    lore.network = {
+    almanac.network = {
         lan4 = "10.0.1.0/24";
         lan6 = "fda1:ac04:d4f6:0::/64";
         tailnet4 = "100.64.0.0/10";
         tailnet6 = "fd7a:115c:a1e0::/48";
     };
 
-    lore.apps."homelab" =
+    almanac.apps."homelab" =
         let
-            inherit (config.lore) machines;
-            inherit (config.lore.domains) im_418;
+            inherit (config.almanac) machines;
+            inherit (config.almanac.domains) im_418;
             cname = target: subdomain: {
                 inherit subdomain;
                 domain = im_418;
@@ -91,10 +91,10 @@
             magpie = onUmi "gate";
         };
 
-    lore.apps."tailnet" =
+    almanac.apps."tailnet" =
         let
-            inherit (config.lore.machines) uk-01;
-            inherit (config.lore.domains) im_418;
+            inherit (config.almanac.machines) uk-01;
+            inherit (config.almanac.domains) im_418;
         in {
             slskd_dashboard = {
                 subdomain = "slskd";
@@ -105,8 +105,8 @@
             };
         };
 
-    lore.apps."public" =
-        let inherit (config.lore.domains) im_418; in
+    almanac.apps."public" =
+        let inherit (config.almanac.domains) im_418; in
         {
             torrent_download = {
                 subdomain = "td";
@@ -128,7 +128,7 @@
 
     assertions =
         let
-            inherit (config.lore) apps machines domains;
+            inherit (config.almanac) apps machines domains;
             umiFqdn = "${machines.umi.hostname}.${domains.im_418}";
             homelabBad = apps.homelab
                 |> lib.attrValues

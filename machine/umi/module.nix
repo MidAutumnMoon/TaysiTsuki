@@ -10,7 +10,7 @@
         enable = true;
         openFirewall = true;
         useRoutingFeatures = "server";
-        extraSetFlags = with config.lore.network; [
+        extraSetFlags = with config.almanac.network; [
             "--advertise-exit-node=false"
             "--advertise-routes=${lan4},${lan6}"
             "--accept-dns=false"
@@ -51,7 +51,7 @@
         ];
         uid = 1000;
         password = "Moon";
-        openssh.authorizedKeys.keys = [ config.lore.pubkeys.teapot ];
+        openssh.authorizedKeys.keys = [ config.almanac.pubkeys.teapot ];
         lny = { imports = lib.listAllModules ../../home; };
     };
 

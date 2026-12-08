@@ -30,9 +30,9 @@ in {
                 incomplete = incompleteDir;
                 downloads = downloadsDir;
             };
-            soulseek.listen_port = config.lore.ports.slskd;
+            soulseek.listen_port = config.almanac.ports.slskd;
             web = {
-                port = config.lore.ports.slskdWebui;
+                port = config.almanac.ports.slskdWebui;
                 url_base = "/";
                 https.disabled = true;
             };
@@ -49,8 +49,8 @@ in {
 
     services.caddy.virtualHosts."im_418".extraConfig = ''
         @slskdwebui {
-            host ${config.lore.apps.tailnet.slskd_dashboard.fqdn}
-            client_ip private_ranges ${config.lore.network.tailnet4}
+            host ${config.almanac.apps.tailnet.slskd_dashboard.fqdn}
+            client_ip private_ranges ${config.almanac.network.tailnet4}
         }
         handle @slskdwebui {
             reverse_proxy http://localhost:${toString

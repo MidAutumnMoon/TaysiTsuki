@@ -23,7 +23,7 @@
         # better come up with another way to handle samba share
         # filesystem permission ...
         extraGroups = [ "wheel" ];
-        openssh.authorizedKeys.keys = [ config.lore.pubkeys.teapot ];
+        openssh.authorizedKeys.keys = [ config.almanac.pubkeys.teapot ];
     };
 
     fonts.fontconfig.enable = false;

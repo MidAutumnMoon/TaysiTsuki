@@ -11,7 +11,7 @@
 
     users.users."root" = with config; {
         hashedPassword = lib.fileContents ./passwd;
-        openssh.authorizedKeys.keys = [ lore.pubkeys.teapot ];
+        openssh.authorizedKeys.keys = [ almanac.pubkeys.teapot ];
     };
 
 }

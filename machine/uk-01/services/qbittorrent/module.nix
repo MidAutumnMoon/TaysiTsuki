@@ -2,8 +2,8 @@
 
 let
 
-    inherit ( config ) lore;
-    inherit ( lore ) ports apps;
+    inherit ( config ) almanac;
+    inherit ( almanac ) ports apps;
 
     downloadDir = "/srv/download";
 

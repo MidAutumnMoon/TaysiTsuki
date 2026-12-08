@@ -2,7 +2,7 @@
 
 let
 
-    inherit (config.lore) ports apps;
+    inherit (config.almanac) ports apps;
 
     addr = "127.0.0.1";
 

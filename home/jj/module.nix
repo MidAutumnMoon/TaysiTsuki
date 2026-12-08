@@ -6,7 +6,7 @@ let
 
     allowedSigners =
         pkgs.writeText "jj-allowed-signers" ''
-            me@418.im ${nixosCfg.lore.pubkeys.teapot}
+            me@418.im ${nixosCfg.almanac.pubkeys.teapot}
         '';
 
 in {

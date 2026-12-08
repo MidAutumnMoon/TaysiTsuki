@@ -9,7 +9,7 @@ let
 
 in
 
-{ options.lore = {
+{ options.almanac = {
 
     pubkeys = mkOption {
         type = types.attrsOf types.str;

@@ -3,7 +3,7 @@
 {
 
     networking.useDHCP = lib.mkForce false;
-    networking.hostName = config.lore.machines.uk-01.hostname;
+    networking.hostName = config.almanac.machines.uk-01.hostname;
 
     systemd.services.mimic-cloud-init-network = {
         description = "Config network from cloud-init datasource";

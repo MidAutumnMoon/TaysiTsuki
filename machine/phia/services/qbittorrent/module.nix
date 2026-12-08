@@ -12,10 +12,10 @@ let
         config.users.users."fileshare".name;
 
     inherit ( config )
-        lore
+        almanac
     ;
 
-    inherit ( lore )
+    inherit ( almanac )
         ports
         apps
     ;

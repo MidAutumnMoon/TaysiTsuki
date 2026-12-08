@@ -11,7 +11,7 @@ let
     ;
 
     allowedSigners = writeText "git-allowed-signers" ''
-        me@418.im ${nixosCfg.lore.pubkeys.teapot}
+        me@418.im ${nixosCfg.almanac.pubkeys.teapot}
     '';
 
     deltaThemes = pkgs.runCommand "delta-themes.gitconfig" { } ''

@@ -8,7 +8,7 @@ let
             lib.elem config.networking.hostName ms
         ));
 
-    inherit (config.lore)
+    inherit (config.almanac)
         machines
     ;
 

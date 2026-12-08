@@ -7,11 +7,11 @@
     # services.tangled.knot = {
     #     enable = true;
     #     server = with config; {
-    #         listenAddr = "localhost:${toString lore.ports.tangledKnot}";
+    #         listenAddr = "localhost:${toString almanac.ports.tangledKnot}";
     #         internalListenAddr =
-    #             "localhost:${toString lore.ports.tangledKnotInternal}";
+    #             "localhost:${toString almanac.ports.tangledKnotInternal}";
     #         owner = "did:plc:a4xfuo6ypcagbiiqocyhgklv";
-    #         hostname = lore.apps.public.tangled_knot.fqdn;
+    #         hostname = almanac.apps.public.tangled_knot.fqdn;
     #     };
     #     git = {
     #         userName = "tangled0nTeapot";

@@ -2,12 +2,12 @@
 
 let
 
-    umi = config.lore.machines.umi;
-    umiFqdn = with config.lore.domains; "${umi.hostname}.${im_418}";
+    umi = config.almanac.machines.umi;
+    umiFqdn = with config.almanac.domains; "${umi.hostname}.${im_418}";
 
     cloakRules =
         let
-            localApps = with config.lore.apps; homelab // tailnet;
+            localApps = with config.almanac.apps; homelab // tailnet;
             line = app: addr: "=${app.fqdn} ${addr}";
             # umi-aliased apps carry umi's addresses directly:
             # upstream resolvers cannot see umi's names
@@ -29,7 +29,7 @@ let
         '';
 
     forwardingRules = pkgs.writeText "forwarding-rules" ''
-        ${config.lore.domains.tailnet} 100.100.100.100
+        ${config.almanac.domains.tailnet} 100.100.100.100
     '';
 
 in

@@ -2,7 +2,7 @@
 
 let
 
-    inherit (config.lore)
+    inherit (config.almanac)
         apps
         domains
         machines
