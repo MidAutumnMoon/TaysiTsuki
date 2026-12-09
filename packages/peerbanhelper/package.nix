@@ -7,14 +7,14 @@
 stdenv.mkDerivation ( drvSelf: {
 
     pname = "peerbanhelper";
-    version = "9.6.0";
+    version = "9.7.0";
 
     src = tsuki.fetchGitHubRelease {
         owner = "PBH-BTN";
         repo = "PeerBanHelper";
         tag = "v${drvSelf.version}";
         file = "PeerBanHelper_${drvSelf.version}.zip";
-        hash = "sha256-PjcRqaOyvGCRfHYwZClhne9As42KcQgU68E/F6wd4Z4=";
+        hash = "sha256-dih73orCh379Nlg2A+hZ8wH6venuDSl3LxssPlCiSkc=";
     };
 
     dontUnpack = true;
