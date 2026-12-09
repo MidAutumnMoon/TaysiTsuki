@@ -1,5 +1,4 @@
-# lny module: install helix; symlinks home/helix dir -> $xdg_config_home/helix
-{ pkgs, dots, ... }:
+{ pkgs, ... }:
 
 {
 
@@ -10,6 +9,6 @@
         nixd
     ];
 
-    xdg_config."helix".src = dots.get "helix";
+    xdg.config."helix".live = ./.;
 
 }

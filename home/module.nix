@@ -1,16 +1,8 @@
-{ pkgs, tsukiObservatory, ... }:
+{ lib, pkgs, user, ... }:
 
 {
 
-    _module.args = rec {
-        tsukiObservatory = "{{ home }}/TaysiTsuki";
-
-        # convinient function to get a file from dotfile dir
-        dots = {
-            __toString = _self: "${tsukiObservatory}/home";
-            get = path: "${toString dots}/${path}";
-        };
-    };
+    checkout = "${user.home}/TaysiTsuki";
 
     packages = with pkgs; [
         fuc
@@ -46,13 +38,10 @@
     ];
 
     envvars = {
-        HISTFILE = "$XDG_STATE_HOME/bash_history";
-        LESSHISTFILE = "$XDG_STATE_HOME/less_history";
-        GTK2_RC_FILES = "$XDG_CONFIG_HOME/gtk-2.0/gtkrc";
+        HISTFILE = "${user.xdg.state}/bash_history";
+        LESSHISTFILE = "${user.xdg.state}/less_history";
+        GTK2_RC_FILES = "${user.xdg.config}/gtk-2.0/gtkrc";
         CARGO_BUILD_JOBS = "-2";
     };
-
-    xdg_config."harper-ls/dictionary.txt".src =
-        "${tsukiObservatory}/.harper-dictionary.txt";
 
 }

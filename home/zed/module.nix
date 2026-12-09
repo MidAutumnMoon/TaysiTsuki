@@ -1,5 +1,4 @@
-# lny module — installs zed + package-version-server; symlinks repo home/zed (dir) -> $XDG_CONFIG_HOME/zed
-{ dots, pkgs, ... }:
+{ pkgs, ... }:
 
 {
 
@@ -8,6 +7,6 @@
         package-version-server
     ];
 
-    xdg_config."zed".src = dots.get "zed";
+    xdg.config."zed".live = ./.;
 
 }

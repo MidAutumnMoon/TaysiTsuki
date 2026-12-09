@@ -107,7 +107,7 @@ in
         ];
         users.${myUser} = {
             directories = [
-                { directory = ".cache"; mode = "0700"; }
+                { directory = config.xdg.subdirs.cache; mode = "0700"; }
             ];
         };
     };

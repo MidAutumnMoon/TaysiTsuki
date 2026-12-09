@@ -120,7 +120,10 @@
                 ++ (lib.listAllModules ./sops);
             nixos = lib.brewOS {
                 inherit pkgsBrew modules;
-                arguments = { inherit flakes; };
+                arguments = {
+                    inherit flakes;
+                    repoRoot = ./.;
+                };
             };
         in {
             umi = nixos "x86_64-linux" <| (

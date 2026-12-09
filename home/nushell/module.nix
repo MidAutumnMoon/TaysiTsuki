@@ -1,5 +1,4 @@
-# lny module — installs nushell; symlinks repo home/nushell (dir) -> $XDG_CONFIG_HOME/nushell
-{ dots, pkgs, ... }:
+{ pkgs, ... }:
 
 {
 
@@ -7,6 +6,6 @@
         tsuki.nushell
     ];
 
-    xdg_config."nushell".src = dots.get "nushell";
+    xdg.config."nushell".live = ./.;
 
 }

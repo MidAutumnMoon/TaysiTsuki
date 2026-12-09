@@ -28,15 +28,16 @@ Use `jj` vcs exclusively. For example, `jj status`, `jj new`. Don't commit on be
 Each `home/<name>/module.nix` is a lny submodule config (not a NixOS module),
 consumed by `nixos/users/lny`. Returns an attrset of lny options:
 
-- `packages` — packages added to user profile
-- `xdg_config."<path>".src/.text` — symlink: $XDG_CONFIG_HOME/<path>
-- `home."<path>".src/.text` — symlink: $HOME/<path>
-- `envvars` — environment vars (via environment.d)
+- `packages`: packages added to user profile
+- `checkout`: absolute checkout root used to resolve `.live` paths
+- `home."<path>".{live,src,text}`: symlink under `user.home`
+- `xdg.{config,data,cache,state}."<path>".{live,src,text}`: symlink under `user.xdg.*`
+- `envvars`: environment vars (via `environment.d/10-lny.conf`)
 
-The attrname is the _destination_; `.src`/`.text` is the _source_.
+The attrname is the destination; `.live`, `.src`, or `.text` is the source.
+`.live = ./path` rebases repo paths onto `checkout` at eval time via
+`lib.path.removePrefix`.
 
-`dots` (defined in `home/module.nix`) is a module arg:
-
-- `dots.get "<path>"` → `{{ home }}/TaysiTsuki/home/<path>`
-- `{{ home }}` / `{{ config }}` are jinja templates expanded at activation by
-  the lny binary (see `nixos/users/lny`), avoiding home-manager round trips.
+`user` (passed via `_module.args` from `users.users.<name>`) provides
+`user.home` and `user.xdg.{config,data,cache,state}`, derived from
+`nixos/xdg/module.nix`.

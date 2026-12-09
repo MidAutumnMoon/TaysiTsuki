@@ -1,5 +1,4 @@
-# lny module — installs rust dev toolchain; sets CARGO_HOME via envvars
-{ pkgs, ... }:
+{ pkgs, user, ... }:
 
 let
 
@@ -21,12 +20,12 @@ in
     ];
 
     envvars = {
-        CARGO_HOME = "$XDG_CACHE_HOME/cargo";
+        CARGO_HOME = "${user.xdg.cache}/cargo";
     };
 
-    xdg_cache."cargo/config.toml".text = /* toml */ ''
+    xdg.cache."cargo/config.toml".text = /* toml */ ''
         [build]
-        build-dir = "/home/teapot/.cache/cargo-build/{workspace-path-hash}"
+        build-dir = "${user.xdg.cache}/cargo-build/{workspace-path-hash}"
 
         # Save some spaces for binaries.
         [profile.dev.package."*"]

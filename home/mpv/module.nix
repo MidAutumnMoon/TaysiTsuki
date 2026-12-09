@@ -1,5 +1,4 @@
-# lny module — installs mpv; symlinks repo home/mpv (dir) -> $XDG_CONFIG_HOME/mpv
-{ dots, pkgs, ... }:
+{ pkgs, ... }:
 
 {
 
@@ -8,6 +7,6 @@
         mpvScripts.mpris
     ];
 
-    xdg_config."mpv".src = dots.get "mpv";
+    xdg.config."mpv".live = ./.;
 
 }

@@ -1,4 +1,3 @@
-# lny module — installs git; writes $XDG_CONFIG_HOME/git/config from inline text
 { lib, nixosCfg, pkgs, ... }:
 
 # Excellent material for configuring git:
@@ -22,7 +21,7 @@ in {
 
     packages = with pkgs; [ git ];
 
-    xdg_config."git/config".text = ''
+    xdg.config."git/config".text = ''
         [user]
             email = "me@418.im"
             name = "MidAutumnMoon"

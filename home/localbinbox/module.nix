@@ -1,5 +1,4 @@
-# lny module — installs 7zz/jq/localbinbox; symlinks repo home/localbinbox/scripts -> $HOME/.local/bin
-{ pkgs, dots, ... }:
+{ pkgs, ... }:
 
 {
 
@@ -9,6 +8,6 @@
         tsuki.localbinbox
     ];
 
-    home.".local/bin".src = dots.get "localbinbox/scripts";
+    home.".local/bin".live = ./scripts;
 
 }

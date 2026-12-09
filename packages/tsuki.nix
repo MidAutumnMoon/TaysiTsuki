@@ -145,6 +145,7 @@ finalize {
         # First-party crates built from the workspace; no upstream to
         # track.
         (tsuki "psd-rs" null)
+        (tsuki "lny" null)
         (tsuki "mimic-cloud-init" null)
         (tsuki "pkg-updater" null)
         (pkgs "zram-generator")

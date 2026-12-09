@@ -1,6 +1,4 @@
-# lny module — installs niri + KDE/Qt tooling; symlinks repo home/niri dir -> $XDG_CONFIG_HOME/niri
-# also writes a systemd user unit override for niri.service
-{ dots, pkgs, ... }:
+{ pkgs, ... }:
 
 {
     # ref: https://gist.github.com/linhusp/05f8f7e0af3fa0fbb944dec17a75aa78
@@ -27,6 +25,6 @@
         QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
     };
 
-    xdg_config."niri".src = dots.get "niri";
+    xdg.config."niri".live = ./.;
 
 }

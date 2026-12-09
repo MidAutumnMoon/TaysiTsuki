@@ -1,4 +1,4 @@
-{ dots, pkgs, ... }:
+{ pkgs, ... }:
 
 {
 
@@ -6,6 +6,6 @@
         tsuki.monstar
     ];
 
-    xdg_config."monstar/config".src = dots.get "monstar/config.ini";
+    xdg.config."monstar/config".live = ./config.ini;
 
 }
