@@ -34,7 +34,8 @@ impl Config {
             anyhow::bail!("config: `apps` must not be empty");
         }
         // Dedupe: duplicate entries would manage each profile twice.
-        cfg.apps.sort_unstable_by(|a, b| a.as_ref().cmp(b.as_ref()));
+        cfg.apps
+            .sort_unstable_by(|left, right| left.as_ref().cmp(right.as_ref()));
         cfg.apps.dedup();
         Ok(cfg)
     }

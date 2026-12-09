@@ -29,7 +29,7 @@ pub fn discover(user: &str, home: &Path) -> Result<Vec<AppProfile>> {
         .with_context(|| format!("reading {}", local_state.display()))?;
     let parsed: LocalState = serde_json::from_str(&raw)
         .with_context(|| format!("parsing {}", local_state.display()))
-        .inspect_err(|e| warn!(error = %e, path = %local_state.display(), "local_state parse failed"))
+        .inspect_err(|error| warn!(error = %error, path = %local_state.display(), "local_state parse failed"))
         .unwrap_or_default();
 
     let mut out = Vec::new();
@@ -51,6 +51,9 @@ struct Profile {
     // Keys are profile dir names; values ignored. (`IgnoredAny` is
     // zero-sized and a set can't deserialize from a JSON object.)
     #[serde(default)]
-    #[expect(clippy::zero_sized_map_values)]
+    #[expect(
+        clippy::zero_sized_map_values,
+        reason = "keys only; `IgnoredAny` values are the cheapest shape"
+    )]
     info_cache: BTreeMap<String, IgnoredAny>,
 }

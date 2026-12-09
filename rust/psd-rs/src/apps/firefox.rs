@@ -29,15 +29,22 @@ pub fn discover(user: &str, home: &Path) -> Result<Vec<AppProfile>> {
         debug!(path = %ini.display(), "parsing firefox profiles.ini");
         match parse_profiles_ini(&ini, &base) {
             Ok(paths) => {
-                for p in paths {
+                for path in paths {
                     // Dedup: same path may appear in both locations.
-                    if !out.iter().any(|b: &AppProfile| b.path == p) {
-                        out.push(with_suffix(AppKind::Firefox, user, p)?);
+                    if !out
+                        .iter()
+                        .any(|profile: &AppProfile| profile.path == path)
+                    {
+                        out.push(with_suffix(
+                            AppKind::Firefox,
+                            user,
+                            path,
+                        )?);
                     }
                 }
             }
-            Err(e) => {
-                warn!(error = %e, path = %ini.display(), "failed to parse profiles.ini");
+            Err(error) => {
+                warn!(error = %error, path = %ini.display(), "failed to parse profiles.ini");
             }
         }
     }
@@ -62,40 +69,40 @@ fn parse_profiles_ini(ini: &Path, base: &Path) -> Result<Vec<PathBuf>> {
         }
         if line.strip_circumfix("[", "]").is_some() {
             // New section: flush previous.
-            if let (Some(p), Some(rel)) =
+            if let (Some(path), Some(is_relative)) =
                 (current_path.take(), current_is_relative.take())
             {
-                paths.push(resolve_profile_path(&p, rel, base));
+                paths.push(resolve_profile_path(&path, is_relative, base));
             }
             continue;
         }
-        if let Some((k, v)) = line.split_once('=') {
-            let (k, v) = (k.trim(), v.trim());
-            match k.to_ascii_lowercase().as_str() {
-                "path" => current_path = Some(v.to_owned()),
+        if let Some((key, value)) = line.split_once('=') {
+            let (key, value) = (key.trim(), value.trim());
+            match key.to_ascii_lowercase().as_str() {
+                "path" => current_path = Some(value.to_owned()),
                 "isrelative" => {
                     current_is_relative =
-                        Some(v == "1" || v.eq_ignore_ascii_case("true"));
+                        Some(value == "1" || value.eq_ignore_ascii_case("true"));
                 }
                 _ => {}
             }
         }
     }
-    if let (Some(p), Some(rel)) = (current_path, current_is_relative) {
-        paths.push(resolve_profile_path(&p, rel, base));
+    if let (Some(path), Some(is_relative)) = (current_path, current_is_relative) {
+        paths.push(resolve_profile_path(&path, is_relative, base));
     }
     Ok(paths)
 }
 
 fn resolve_profile_path(
-    p: &str,
+    path: &str,
     is_relative: bool,
     base: &Path,
 ) -> PathBuf {
     if is_relative {
-        base.join(p)
+        base.join(path)
     } else {
-        PathBuf::from(p)
+        PathBuf::from(path)
     }
 }
 

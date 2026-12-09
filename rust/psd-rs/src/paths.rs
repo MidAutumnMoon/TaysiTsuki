@@ -66,6 +66,10 @@ pub enum SessionState {
 }
 
 impl fmt::Display for SessionState {
+    #[expect(
+        clippy::renamed_function_params,
+        reason = "`formatter` is clearer than std's `f`"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::PlainDirectory => "plain",

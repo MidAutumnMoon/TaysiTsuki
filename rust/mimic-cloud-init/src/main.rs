@@ -25,7 +25,7 @@ fn main_result() -> AnyResult<()> {
 fn main() {
     main_result()
         .map_err(|err| {
-            eprintln!("{err:?}");
+            eprintln!("{err:#}");
             std::process::exit(1);
         })
         .unwrap();

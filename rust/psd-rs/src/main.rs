@@ -110,13 +110,18 @@ fn run(cli: &Cli) -> Result<()> {
     // Sync commands need config; preview scans all supported apps.
     let profiles = match cli.command {
         Command::Preview => {
-            let d = discover(&state, AppKind::iter())?;
-            for (kind, e) in &d.failures {
-                warn!(app = kind.as_ref(), error = %format_args!("{e:#}"), "discovery failed");
+            let found = discover(&state, AppKind::iter())?;
+            for (kind, err) in &found.failures {
+                warn!(app = kind.as_ref(), error = %format_args!("{err:#}"), "discovery failed");
             }
-            d.profiles
+            found.profiles
         }
-        _ => load_profiles(cli, &state)?,
+        Command::Startup
+        | Command::Resync
+        | Command::Unsync
+        | Command::Shutdown
+        | Command::Recover
+        | Command::Completions { .. } => load_profiles(cli, &state)?,
     };
     validate_profiles(&state, &profiles)?;
 
@@ -127,27 +132,31 @@ fn run(cli: &Cli) -> Result<()> {
         Command::Shutdown => cmd_shutdown(&state, &profiles)?,
         Command::Recover => cmd_recover(&state, &profiles)?,
         Command::Preview => cmd_preview(&state, &profiles)?,
-        #[expect(clippy::unreachable)]
+        #[expect(
+            clippy::unreachable,
+            reason = "completions returned before runtime state was set up"
+        )]
         Command::Completions { .. } => unreachable!(),
     }
     Ok(())
 }
 
 fn load_config(path: Option<&std::path::Path>) -> Result<Config> {
-    let p = match path {
-        Some(p) => p.to_owned(),
+    let resolved = match path {
+        Some(path) => path.to_owned(),
         None => Config::default_path()?,
     };
-    Config::load(&p)
-        .with_context(|| format!("loading config from {}", p.display()))
+    Config::load(&resolved).with_context(|| {
+        format!("loading config from {}", resolved.display())
+    })
 }
 
 fn load_profiles(cli: &Cli, state: &State) -> Result<Vec<AppProfile>> {
     let cfg = load_config(cli.config.as_deref())?;
     let discovered = discover(state, cfg.apps.iter().copied())?;
     // Report broken installs but carry on with what was found.
-    for (kind, e) in &discovered.failures {
-        error!(app = kind.as_ref(), error = %format_args!("{e:#}"), "discovery failed");
+    for (kind, err) in &discovered.failures {
+        error!(app = kind.as_ref(), error = %format_args!("{err:#}"), "discovery failed");
     }
     Ok(discovered.profiles)
 }
@@ -174,7 +183,7 @@ fn discover(
     for kind in kinds {
         match AppProfile::discover(kind, &state.user, &home) {
             Ok(found) => out.profiles.extend(found),
-            Err(e) => out.failures.push((kind, e)),
+            Err(err) => out.failures.push((kind, err)),
         }
     }
     Ok(out)
@@ -259,18 +268,18 @@ fn run_per_profile<O>(
 ) -> Result<Vec<O>> {
     let mut outcomes = Vec::with_capacity(profiles.len());
     let mut failed = Vec::new();
-    for p in profiles {
-        match op(state, p) {
-            Ok(o) => outcomes.push(o),
-            Err(e) => {
+    for profile in profiles {
+        match op(state, profile) {
+            Ok(outcome) => outcomes.push(outcome),
+            Err(err) => {
                 error!(
                     op = what,
-                    app = %p.kind.as_ref(),
-                    dir = %p.path.display(),
-                    error = %format_args!("{e:#}"),
+                    app = %profile.kind.as_ref(),
+                    dir = %profile.path.display(),
+                    error = %format_args!("{err:#}"),
                     "profile operation failed"
                 );
-                failed.push(p.path.display().to_string());
+                failed.push(profile.path.display().to_string());
             }
         }
     }
@@ -289,25 +298,25 @@ fn cmd_startup(state: &State, profiles: &[AppProfile]) -> Result<()> {
 
     // Grant flatpak sandboxes tmpfs access before mounting
     // (idempotent).
-    for kind in profiles.iter().map(|p| p.kind) {
+    for kind in profiles.iter().map(|profile| profile.kind) {
         if let Some(app_id) = kind.flatpak_id()
-            && let Err(e) =
+            && let Err(err) =
                 flatpak::ensure_psd_access(app_id, &state.volatile_root)
         {
-            return Err(e).with_context(|| {
+            return Err(err).with_context(|| {
                 format!("granting flatpak access for {app_id}")
             });
         }
     }
 
-    run_per_profile("startup", state, profiles, |state, p| {
-        let paths = state.paths_for(p);
+    run_per_profile("startup", state, profiles, |state, profile| {
+        let paths = state.paths_for(profile);
         match crash::recover(&paths)? {
             crash::RecoverOutcome::Live
             | crash::RecoverOutcome::Reattached
             | crash::RecoverOutcome::Reconnected => {
                 debug!(
-                    app = %p.kind.as_ref(),
+                    app = %profile.kind.as_ref(),
                     dir = %paths.dir.display(),
                     "profile overlay is live; skipping startup"
                 );
@@ -315,7 +324,7 @@ fn cmd_startup(state: &State, profiles: &[AppProfile]) -> Result<()> {
             }
             crash::RecoverOutcome::Absent => {
                 warn!(
-                    app = %p.kind.as_ref(),
+                    app = %profile.kind.as_ref(),
                     dir = %paths.dir.display(),
                     "no durable profile found; skipping startup"
                 );
@@ -325,15 +334,15 @@ fn cmd_startup(state: &State, profiles: &[AppProfile]) -> Result<()> {
             | crash::RecoverOutcome::Recovered => {}
         }
         // Mounting under a running app would corrupt its state.
-        if sync::app_running(p.kind, &state.user)? {
+        if sync::app_running(profile.kind, &state.user)? {
             bail!(
                 "{} is running (user={}); refusing to mount -- stop the \
                  app first",
-                p.kind.process_name(),
+                profile.kind.process_name(),
                 state.user
             );
         }
-        sync::startup(state, p)
+        sync::startup(state, profile)
     })?;
 
     info!("startup complete");
@@ -444,8 +453,8 @@ fn reconnect_if_disconnected(
 }
 
 fn cmd_recover(state: &State, profiles: &[AppProfile]) -> Result<()> {
-    run_per_profile("recover", state, profiles, |state, p| {
-        let paths = state.paths_for(p);
+    run_per_profile("recover", state, profiles, |state, profile| {
+        let paths = state.paths_for(profile);
         let outcome = crash::recover(&paths)?;
         info!(
             dir = %paths.dir.display(),
@@ -506,6 +515,10 @@ fn cmd_preview(state: &State, profiles: &[AppProfile]) -> Result<()> {
     Ok(())
 }
 
+#[expect(
+    clippy::integer_division,
+    reason = "whole minutes/hours/days; truncation is intended"
+)]
 fn format_checkpoint_age(
     modified: Option<std::time::SystemTime>,
 ) -> String {
@@ -525,10 +538,10 @@ fn format_checkpoint_age(
     }
 }
 
-fn dir_size_human(p: &std::path::Path) -> Result<String> {
+fn dir_size_human(path: &std::path::Path) -> Result<String> {
     let out = std::process::Command::new("du")
         .args(["-sh", "--"])
-        .arg(p)
+        .arg(path)
         .output()
         .context("spawning du")?;
     // du returns non-zero for broken symlinks inside the tree but still

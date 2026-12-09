@@ -57,7 +57,10 @@ fn main() -> Result<()> {
 
     let sync_opts: [String; 2] = {
         let remote = format!("{REMOTE}:");
-        #[expect(clippy::expect_used)]
+        #[expect(
+            clippy::expect_used,
+            reason = "LOCAL_DIR is a compile-time constant valid UTF-8 path"
+        )]
         let local_dir = LOCAL_DIR
             .to_str()
             .expect("[BUG] String to string failed?!")

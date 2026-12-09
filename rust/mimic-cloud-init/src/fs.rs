@@ -16,7 +16,6 @@ impl MountAndRead {
         eprintln!("mount drive");
         let temp = TempDir::new()
             .context("Failed to create tempdir as mountpoint")?;
-        temp.path();
         Command::new("mount")
             .arg(drive)
             .arg(temp.path())
@@ -28,9 +27,7 @@ impl MountAndRead {
     }
 
     pub fn read_file(&self, path: &str) -> AnyResult<String> {
-        &path;
         let full_path = self.mountpoint.path().join(path);
-        &full_path;
         read_to_string(&full_path)
             .context("Failed to read file")?
             .pipe(Ok)
@@ -40,11 +37,12 @@ impl MountAndRead {
 impl Drop for MountAndRead {
     fn drop(&mut self) {
         eprintln!("attempt to unmount drive");
-        Command::new("umount")
+        let result = Command::new("umount")
             .arg(self.mountpoint.path())
             .spawn()
-            .expect("Failed to run unmount")
-            .wait()
-            .expect("umount error, read dmesg for diagnostics");
+            .and_then(|mut child| child.wait());
+        if let Err(error) = result {
+            eprintln!("umount error, read dmesg for diagnostics: {error}");
+        }
     }
 }

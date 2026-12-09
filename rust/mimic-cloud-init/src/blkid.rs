@@ -12,19 +12,16 @@ pub fn find_config_drive() -> AnyResult<Option<PathBuf>> {
 
     // TODO: handle upper case "cidata"?
     let cidata_devs = devices_match_label("cidata")?;
-    &cidata_devs;
 
     // TODO: handle "vfat" type?
     let iso9660_devs = devices_match_fstype("iso9660")?;
-    &iso9660_devs;
 
     let devs = cidata_devs
         .intersection(&iso9660_devs)
         .map(PathBuf::from)
         .collect::<Vec<_>>();
-    &devs;
 
-    let dev = match (&*devs) {
+    let dev = match &*devs {
         [] => return Ok(None),
         [dev] => dev.clone(),
         // TODO: handle multiple drives
@@ -32,12 +29,14 @@ pub fn find_config_drive() -> AnyResult<Option<PathBuf>> {
             "Found multiple config drive, but this tool currently only supports one"
         ),
     };
-    &dev;
 
     Ok(Some(dev))
 }
 
-#[expect(clippy::option_if_let_else)]
+#[expect(
+    clippy::option_if_let_else,
+    reason = "the explicit if/else reads clearer than a lazy closure"
+)]
 pub fn devices_match_label(label: &str) -> AnyResult<HashSet<String>> {
     let param = format!("--match-token=LABEL={label}");
     if let Some(output) = blkid(&[&param, "--output=device"])? {
@@ -51,7 +50,10 @@ pub fn devices_match_label(label: &str) -> AnyResult<HashSet<String>> {
     }
 }
 
-#[expect(clippy::option_if_let_else)]
+#[expect(
+    clippy::option_if_let_else,
+    reason = "the explicit if/else reads clearer than a lazy closure"
+)]
 pub fn devices_match_fstype(fstype: &str) -> AnyResult<HashSet<String>> {
     let param = format!("--match-token=TYPE={fstype}");
     if let Some(output) = blkid(&[&param, "--output=device"])? {
@@ -68,7 +70,6 @@ pub fn devices_match_fstype(fstype: &str) -> AnyResult<HashSet<String>> {
 /// Run `blkid` and capture the output. By the way this is also
 /// how cloud-init implements it.
 pub fn blkid(params: &[&str]) -> AnyResult<Option<String>> {
-    &params;
     let output = Command::new("blkid")
         .args(params)
         .output()

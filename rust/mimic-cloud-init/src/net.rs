@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::fs::create_dir_all;
 use std::path::PathBuf;
 use std::sync::LazyLock;
@@ -16,7 +16,7 @@ const PREFIX: &str = "00-mimic-cloud-init";
 #[derive(serde::Deserialize)]
 struct NetworkConfig {
     version: usize,
-    ethernets: HashMap<String, Ether>,
+    ethernets: BTreeMap<String, Ether>,
 }
 
 #[derive(Debug)]
@@ -48,7 +48,6 @@ pub fn render_network_config(conf_str: &str) -> AnyResult<()> {
     let config: NetworkConfig = serde_yaml_ng::from_str(conf_str)
         .context("Failed to parse network config yaml")?;
     ensure!(config.version == 2, "This tool only supports v2");
-    &config;
 
     let mut networkd_configs: Vec<(String, String)> = vec![];
 
@@ -71,9 +70,9 @@ pub fn render_network_config(conf_str: &str) -> AnyResult<()> {
 
         // [Address]
         if let Some(addrs) = ether.addresses {
-            for a in addrs {
+            for addr in addrs {
                 lines.push("[Address]".into());
-                lines.push(format!("Address = {a}"));
+                lines.push(format!("Address = {addr}"));
             }
         }
         lines.push("\n".into());
@@ -110,7 +109,6 @@ pub fn render_network_config(conf_str: &str) -> AnyResult<()> {
 
         for (name, content) in networkd_configs {
             let full_path = &SYSTEMD_NETWORK_DIR.join(name);
-            &full_path;
             std::fs::write(full_path, content).with_context(|| {
                 format!(
                     "Failed to write networkd config {}",

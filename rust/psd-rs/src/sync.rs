@@ -360,7 +360,16 @@ pub fn unsync(
 
     // Migration: old versions left a `.flagged` marker in the overlay;
     // don't let it reach the real profile.
-    let _ = fs::remove_file(paths.dir.join(".flagged"));
+    let flagged = paths.dir.join(".flagged");
+    if let Err(error) = fs::remove_file(&flagged)
+        && error.kind() != ErrorKind::NotFound
+    {
+        warn!(
+            marker = %flagged.display(),
+            error = %format_args!("{error:#}"),
+            "could not remove legacy .flagged marker"
+        );
+    }
 
     // Persist first -- safe under a running app -- so the staging copy
     // is fresh no matter what follows.
@@ -410,9 +419,15 @@ fn promote_unmounted_checkpoint(paths: &ProfilePaths) -> Result<()> {
     fs::remove_file(&paths.dir)
         .with_context(|| format!("unlink {}", paths.dir.display()))?;
     // Best-effort: durable state is in BACK_OVFS, and tmpfs dies on reboot.
-    let _ = remove_dir_all(&paths.tmp);
-    let _ = remove_dir_all(&paths.upper);
-    let _ = remove_dir_all(&paths.work);
+    for directory in [&paths.tmp, &paths.upper, &paths.work] {
+        if let Err(error) = remove_dir_all(directory) {
+            debug!(
+                dir = %directory.display(),
+                error = %format_args!("{error:#}"),
+                "cleanup of runtime directory failed"
+            );
+        }
+    }
 
     // The mirror replaces DIR wholesale -- atomic, no merge pass.
     fs::rename(&paths.back_ovfs, &paths.dir).with_context(|| {
@@ -525,7 +540,6 @@ fn fsync_dir(dir_path: &Path) -> Result<()> {
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "Tests")]
 mod tests {
-    use std::fs::create_dir;
     use std::fs::create_dir_all;
     use std::fs::read;
     use std::fs::write;
@@ -551,8 +565,8 @@ mod tests {
     fn stale_backup_rotation_never_clobbers_an_existing_generation() {
         let temp = tempdir().unwrap();
         let backup = temp.path().join("profile-backup");
-        create_dir(append_suffix(&backup, "-stale")).unwrap();
-        create_dir(append_suffix(&backup, "-stale-1")).unwrap();
+        create_dir_all(append_suffix(&backup, "-stale")).unwrap();
+        create_dir_all(append_suffix(&backup, "-stale-1")).unwrap();
 
         assert_eq!(
             next_stale_backup(&backup).unwrap(),

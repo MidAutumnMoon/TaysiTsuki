@@ -72,9 +72,8 @@ fn cleanup_failed_build(
 }
 
 fn prepare_staging(paths: &ProfilePaths) -> Result<()> {
-    let _ = plain_directory_exists(&paths.back_ovfs)?;
     discard_staging(paths)?;
-    fs::create_dir(&paths.back_ovfs_stage).with_context(|| {
+    fs::create_dir_all(&paths.back_ovfs_stage).with_context(|| {
         format!("mkdir {}", paths.back_ovfs_stage.display())
     })
 }
