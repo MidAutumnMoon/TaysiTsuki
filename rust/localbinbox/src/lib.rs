@@ -9,8 +9,6 @@ use anyhow::Result;
 use itertools::Itertools as _;
 use tap::Pipe as _;
 
-pub mod sops;
-
 #[expect(clippy::missing_errors_doc, reason = "Don't care")]
 pub fn collect_read_dir(toplevel: &Path) -> Result<Vec<PathBuf>> {
     read_dir(toplevel)

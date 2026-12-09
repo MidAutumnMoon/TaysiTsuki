@@ -9,16 +9,11 @@ rust-version.workspace = true
 [dependencies]
 anyhow.workspace = true
 clap = { version = "4.5.48", features = ["derive"] }
-gix-discover.workspace = true
-ignore = "0.4.25"
 ino_color = "5.0.0"
 ino_iter = "0.2.0"
-ino_tracing = "1.0.0"
 itertools = "0.15.0"
 niri-ipc.workspace = true
-saphyr = "0.4.0"
 tap = "1.0.1"
-tracing = "0.1.43"
 
 [lints]
 workspace = true
