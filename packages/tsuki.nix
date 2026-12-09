@@ -123,6 +123,8 @@ finalize {
             # CLI; pin discovery to the 0.1.x series.
             version.regex = "v(0\\.1\\..*)";
         })
+        (tsuki "omp")
+        (tsuki "zcode" null)
     ];
 
     Go_1 = [
@@ -142,9 +144,6 @@ finalize {
     #
     Rust_1 = [
         (tsuki "shadowsocks")
-        # First-party crates built from the workspace; no upstream to
-        # track.
-        (tsuki "psd-rs" null)
         (tsuki "lny" null)
         (tsuki "mimic-cloud-init" null)
         (tsuki "pkg-updater" null)
@@ -159,19 +158,7 @@ finalize {
     Rust_2 = [
         (tsuki "nushell")
         (tsuki "helix" null)
-    ];
-
-    Inori = [
         (tsuki "inori" { version = "branch"; })
-        # omp tracks GitHub releases; zcode has no forge — bumped by hand.
-        (tsuki "omp")
-        (tsuki "zcode" null)
-        (tsuki "omp.tests.run" null)
-        (tsuki "zcode.tests.deps" null)
-    ];
-
-    Lingo = [
-        (tsuki "lingo-studio" { version = "branch"; })
     ];
 
     # nixpkgs niri with local patches; version moves with flake.lock.
