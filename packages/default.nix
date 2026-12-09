@@ -58,13 +58,12 @@ in rec {
 
     luciole = (pkgsFrom "luciole").default;
 
-    linuxCachyos = tsuki.cachyos.linuxPackages;
+    pi =
+        (pkgsFrom "pi")
+        .default
+        .override { nodejs_22 = final.nodejs; xclip = null; };
 
-    # tangled = {
-    #     inherit (pkgsFrom "tangled")
-    #         knot
-    #     ;
-    # };
+    linuxCachyos = tsuki.cachyos.linuxPackages;
 
     dnscrypt-proxy = tsuki.dnscrypt;
 

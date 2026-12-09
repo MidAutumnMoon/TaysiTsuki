@@ -123,6 +123,28 @@
         "type": "github"
       }
     },
+    "pi": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-darwin-x64": []
+      },
+      "locked": {
+        "lastModified": 1796299966,
+        "narHash": "sha256-2ED0qTKjbaIRfHq5Y8Rj72gGQHsTWwtDz3/cT5MwHc0=",
+        "owner": "earendil-works",
+        "repo": "pi",
+        "rev": "867444aa64f64a5dd69efe74a620530fa5fd37ea",
+        "type": "github"
+      },
+      "original": {
+        "owner": "earendil-works",
+        "ref": "stable",
+        "repo": "pi",
+        "type": "github"
+      }
+    },
     "preservation": {
       "locked": {
         "lastModified": 1792953443,
@@ -146,6 +168,7 @@
         "helix-of-mine": "helix-of-mine",
         "luciole": "luciole",
         "nixpkgs": "nixpkgs",
+        "pi": "pi",
         "preservation": "preservation",
         "rust-overlay": "rust-overlay",
         "sops-nix": "sops-nix",
