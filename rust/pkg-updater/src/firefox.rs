@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -12,12 +11,16 @@ use anyhow::ensure;
 use serde::Deserialize;
 use serde::Serialize;
 
+use crate::STALE_EXIT_CODE;
+use crate::change_description;
 use crate::checksum::Checksum;
 use crate::curl;
-use crate::git_toplevel;
-use crate::write_if_changed;
+use crate::package_dir;
+use crate::read_json;
+use crate::write_json_if_changed;
 
 const PACKAGE_NAME: &str = "firefox-bin";
+const DEFAULT_PACKAGE_DIR: &str = "packages/firefox-bin";
 const RELEASES_METADATA_URL: &str =
     "https://product-details.mozilla.org/1.0/firefox.json";
 const ARCHIVE_RELEASES_ORIGIN: &str =
@@ -66,58 +69,98 @@ pub fn run(args: Args) -> Result<ExitCode> {
     }
 }
 
-fn check(package_dir: Option<&Path>) -> Result<ExitCode> {
-    let directory = package_directory(package_dir)?;
-    let pinned = Release::load(&directory.join("release.json"))?;
-    let pinned_version = FirefoxVersion::parse(&pinned.version)?;
-    let upstream = fetch_upstream()?;
-    let upstream_version = FirefoxVersion::parse(&upstream.version)?;
+enum ReleaseStatus {
+    UpToDate,
+    PinnedNewer,
+    UpdateAvailable,
+}
 
+fn compare_releases(
+    pinned: &Release,
+    upstream: &Release,
+) -> Result<ReleaseStatus> {
+    let pinned_version = FirefoxVersion::parse(&pinned.version)?;
+    let upstream_version = FirefoxVersion::parse(&upstream.version)?;
     if pinned == upstream {
-        println!("{} is up to date.", upstream.label());
-        Ok(ExitCode::SUCCESS)
+        Ok(ReleaseStatus::UpToDate)
     } else if pinned_version > upstream_version {
-        println!(
-            "{} is newer than latest patched release {}.",
-            pinned.label(),
-            upstream.version
-        );
-        Ok(ExitCode::SUCCESS)
+        Ok(ReleaseStatus::PinnedNewer)
     } else {
-        println!("{}", change_description(&pinned, &upstream));
-        Ok(ExitCode::from(3))
+        Ok(ReleaseStatus::UpdateAvailable)
     }
 }
 
-fn update(package_dir: Option<&Path>, force: bool) -> Result<()> {
-    let directory = package_directory(package_dir)?;
+fn check(package_dir_arg: Option<&Path>) -> Result<ExitCode> {
+    let directory = package_dir(package_dir_arg, DEFAULT_PACKAGE_DIR)?;
+    let pinned: Release = read_json(&directory.join("release.json"))?;
+    let upstream = fetch_upstream()?;
+
+    match compare_releases(&pinned, &upstream)? {
+        ReleaseStatus::UpToDate => {
+            println!("{} is up to date.", upstream.label());
+            Ok(ExitCode::SUCCESS)
+        }
+        ReleaseStatus::PinnedNewer => {
+            println!(
+                "{} is newer than latest patched release {}.",
+                pinned.label(),
+                upstream.version
+            );
+            Ok(ExitCode::SUCCESS)
+        }
+        ReleaseStatus::UpdateAvailable => {
+            println!(
+                "{}",
+                change_description(
+                    &pinned.label(),
+                    &upstream.label(),
+                    "checksums",
+                )
+            );
+            Ok(ExitCode::from(STALE_EXIT_CODE))
+        }
+    }
+}
+
+fn update(package_dir_arg: Option<&Path>, force: bool) -> Result<()> {
+    let directory = package_dir(package_dir_arg, DEFAULT_PACKAGE_DIR)?;
     let release_path = directory.join("release.json");
-    let pinned = Release::load(&release_path)?;
-    let pinned_version = FirefoxVersion::parse(&pinned.version)?;
+    let pinned: Release = read_json(&release_path)?;
 
     eprintln!("Checking Mozilla Firefox release metadata...");
     let upstream = fetch_upstream()?;
-    let upstream_version = FirefoxVersion::parse(&upstream.version)?;
+    let status = compare_releases(&pinned, &upstream)?;
 
-    if !force && pinned == upstream {
-        eprintln!("{} is already up to date.", upstream.label());
-        return Ok(());
+    if !force {
+        match status {
+            ReleaseStatus::UpToDate => {
+                eprintln!("{} is already up to date.", upstream.label());
+                return Ok(());
+            }
+            ReleaseStatus::PinnedNewer => {
+                eprintln!(
+                    "Pinned {} is newer than latest patched release {}; keeping current pin.",
+                    pinned.label(),
+                    upstream.version
+                );
+                return Ok(());
+            }
+            ReleaseStatus::UpdateAvailable => (),
+        }
     }
-    if !force && pinned_version > upstream_version {
-        eprintln!(
-            "Pinned {} is newer than latest patched release {}; keeping current pin.",
-            pinned.label(),
-            upstream.version
-        );
-        return Ok(());
+
+    for source in &upstream.sources {
+        curl::head(&source.url).with_context(|| {
+            format!("Failed to verify Firefox archive URL {}", source.url)
+        })?;
     }
 
-    verify_sources(&upstream.sources)?;
-
-    let description = change_description(&pinned, &upstream);
-    let release_json = upstream.render_json()?;
-    let changed =
-        write_if_changed(&release_path, release_json.as_bytes())?;
+    let description = change_description(
+        &pinned.label(),
+        &upstream.label(),
+        "checksums",
+    );
+    let changed = write_json_if_changed(&release_path, &upstream)?;
 
     if changed {
         eprintln!("Pinned {}.", upstream.label());
@@ -132,21 +175,6 @@ fn update(package_dir: Option<&Path>, force: bool) -> Result<()> {
     Ok(())
 }
 
-fn package_directory(requested: Option<&Path>) -> Result<PathBuf> {
-    let directory = match requested {
-        Some(directory) => directory.to_owned(),
-        None => git_toplevel()
-            .context("Failed to locate the Git worktree")?
-            .join("packages/firefox-bin"),
-    };
-    ensure!(
-        directory.is_dir(),
-        "Firefox package directory does not exist: {}",
-        directory.display()
-    );
-    Ok(directory)
-}
-
 fn fetch_upstream() -> Result<Release> {
     let metadata_bytes = curl::get(RELEASES_METADATA_URL)?;
     let version = select_latest_patched_version(&metadata_bytes)?;
@@ -159,15 +187,6 @@ fn fetch_upstream() -> Result<Release> {
     let sources = parse_sha256sums(sums_text, &version)?;
 
     Ok(Release { version, sources })
-}
-
-fn verify_sources(sources: &[Source]) -> Result<()> {
-    for source in sources {
-        curl::head(&source.url).with_context(|| {
-            format!("Failed to verify Firefox archive URL {}", source.url)
-        })?;
-    }
-    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -208,10 +227,13 @@ fn select_latest_patched_version(raw: &[u8]) -> Result<String> {
 }
 
 fn parse_sha256sums(raw: &str, version: &str) -> Result<Vec<Source>> {
-    let targets = ARCHITECTURES.map(|arch| {
-        (arch, format!("{arch}/{LOCALE}/firefox-{version}.tar.xz"))
+    let mut entries = ARCHITECTURES.map(|arch| {
+        (
+            arch,
+            format!("{arch}/{LOCALE}/firefox-{version}.tar.xz"),
+            None,
+        )
     });
-    let mut hashes: [Option<String>; 2] = [None, None];
 
     for line in raw.lines() {
         let trimmed = line.trim_end_matches('\r');
@@ -222,9 +244,7 @@ fn parse_sha256sums(raw: &str, version: &str) -> Result<Vec<Source>> {
             trimmed.split_once("  ").with_context(|| {
                 format!("Malformed SHA256SUMS line: {trimmed:?}")
             })?;
-        for ((_, expected_path), slot) in
-            targets.iter().zip(hashes.iter_mut())
-        {
+        for (_, expected_path, slot) in &mut entries {
             if relative_path == expected_path {
                 ensure!(
                     slot.is_none(),
@@ -241,10 +261,9 @@ fn parse_sha256sums(raw: &str, version: &str) -> Result<Vec<Source>> {
         }
     }
 
-    targets
+    entries
         .into_iter()
-        .zip(hashes)
-        .map(|((arch, relative_path), hash)| {
+        .map(|(arch, relative_path, hash)| {
             let sha256 = hash.with_context(|| {
                 format!("Missing SHA256SUMS entry for {relative_path}")
             })?;
@@ -261,71 +280,36 @@ fn parse_sha256sums(raw: &str, version: &str) -> Result<Vec<Source>> {
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-struct FirefoxVersion {
-    major: u32,
-    minor: u32,
-    patch: u32,
-    build: u32,
-}
+struct FirefoxVersion([u32; 4]);
 
 impl FirefoxVersion {
     fn parse(raw: &str) -> Result<Self> {
-        let mut segments = raw.split('.');
-        let major = parse_required_segment(segments.next(), raw, "major")?;
-        let minor = parse_required_segment(segments.next(), raw, "minor")?;
-        let patch = match segments.next() {
-            Some(segment) => parse_numeric_segment(segment, raw, "patch")?,
-            None => 0,
-        };
-        let build = match segments.next() {
-            Some(segment) => parse_numeric_segment(segment, raw, "build")?,
-            None => 0,
-        };
+        let parts: Vec<&str> = raw.split('.').collect();
         ensure!(
-            segments.next().is_none(),
-            "Too many version components in Firefox version {raw:?}"
+            (2..=4).contains(&parts.len()),
+            "Invalid Firefox version {raw:?}"
         );
-        Ok(Self {
-            major,
-            minor,
-            patch,
-            build,
-        })
+        let mut numbers = [0_u32; 4];
+        for (slot, part) in numbers.iter_mut().zip(parts) {
+            ensure!(
+                !part.is_empty()
+                    && part.bytes().all(|byte| byte.is_ascii_digit())
+                    && (part.len() == 1 || !part.starts_with('0')),
+                "Invalid component {part:?} in Firefox version {raw:?}"
+            );
+            *slot = part.parse().with_context(|| {
+                format!(
+                    "Firefox version component overflows u32 in {raw:?}"
+                )
+            })?;
+        }
+        Ok(Self(numbers))
     }
 
     fn is_patched(self) -> bool {
-        self.minor > 0 || self.patch > 0 || self.build > 0
+        let [_, minor, patch, build] = self.0;
+        minor > 0 || patch > 0 || build > 0
     }
-}
-
-fn parse_required_segment(
-    segment: Option<&str>,
-    raw: &str,
-    label: &str,
-) -> Result<u32> {
-    let segment = segment.with_context(|| {
-        format!("Firefox version {raw:?} has no {label} component")
-    })?;
-    parse_numeric_segment(segment, raw, label)
-}
-
-fn parse_numeric_segment(
-    segment: &str,
-    raw: &str,
-    label: &str,
-) -> Result<u32> {
-    ensure!(
-        !segment.is_empty()
-            && segment.bytes().all(|byte| byte.is_ascii_digit()),
-        "Invalid {label} component in Firefox version {raw:?}"
-    );
-    ensure!(
-        segment.len() == 1 || !segment.starts_with('0'),
-        "Leading zero in {label} component of Firefox version {raw:?}"
-    );
-    segment.parse::<u32>().with_context(|| {
-        format!("Firefox {label} component overflows u32 in {raw:?}")
-    })
 }
 
 #[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -345,35 +329,8 @@ struct Source {
 }
 
 impl Release {
-    fn load(path: &Path) -> Result<Self> {
-        let raw = fs::read(path).with_context(|| {
-            format!("Failed to read {}", path.display())
-        })?;
-        serde_json::from_slice(&raw)
-            .with_context(|| format!("Failed to parse {}", path.display()))
-    }
-
-    fn render_json(&self) -> Result<String> {
-        let mut output = serde_json::to_string_pretty(self)
-            .context("Failed to serialize Firefox release metadata")?;
-        output.push('\n');
-        Ok(output)
-    }
-
     fn label(&self) -> String {
         format!("{PACKAGE_NAME} {}", self.version)
-    }
-}
-
-fn change_description(pinned: &Release, upstream: &Release) -> String {
-    let old = pinned.label();
-    let new = upstream.label();
-    if old == new {
-        format!(
-            "Refreshed `{new}` because the upstream checksums changed."
-        )
-    } else {
-        format!("Updated `{old}` to `{new}`.")
     }
 }
 

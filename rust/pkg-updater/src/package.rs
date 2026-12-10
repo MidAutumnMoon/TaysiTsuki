@@ -9,12 +9,10 @@ use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
-use itertools::Itertools as _;
 use rayon::ThreadPoolBuilder;
 use rayon::iter::IntoParallelIterator as _;
 use rayon::iter::ParallelIterator as _;
 use serde::Deserialize;
-use tap::Pipe as _;
 use tempfile::NamedTempFile;
 use tracing::debug;
 use tracing::debug_span;
@@ -23,11 +21,11 @@ use tracing::instrument;
 use crate::git_toplevel;
 
 #[derive(Debug)]
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Package {
+#[derive(Eq)]
+#[derive(PartialEq)]
+struct TrackedPackage {
     attrpath: String,
-    update_args: Option<Vec<String>>,
+    update_args: Vec<String>,
 }
 
 #[instrument]
@@ -37,14 +35,11 @@ pub fn update(manifest: Option<&Path>) -> Result<String> {
         || toplevel.join("packages/tsuki.nix"),
         Path::to_owned,
     );
-    let groups = load_manifest(&manifest_path)?;
-    let packages = collect_tracked(&groups);
+    let packages = load_manifest(&manifest_path)?;
     update_all_packages(&packages, &toplevel)
 }
 
-fn load_manifest(
-    manifest_path: &Path,
-) -> Result<BTreeMap<String, Vec<Package>>> {
+fn load_manifest(manifest_path: &Path) -> Result<Vec<TrackedPackage>> {
     debug!(?manifest_path, "Evaluate manifest");
     let output = Command::new("nix")
         .args(["eval", "--json", "--file"])
@@ -62,27 +57,37 @@ fn load_manifest(
         manifest_path.display(),
         String::from_utf8_lossy(&output.stderr)
     );
-    parse_manifest(&output.stdout).with_context(|| {
+    parse_tracked_packages(&output.stdout).with_context(|| {
         format!("Failed to parse manifest {}", manifest_path.display())
     })
 }
 
-fn parse_manifest(raw: &[u8]) -> Result<BTreeMap<String, Vec<Package>>> {
-    serde_json::from_slice(raw).context("Failed to parse manifest JSON")
-}
+fn parse_tracked_packages(raw: &[u8]) -> Result<Vec<TrackedPackage>> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase", deny_unknown_fields)]
+    struct ManifestEntry {
+        attrpath: String,
+        update_args: Option<Vec<String>>,
+    }
 
-fn collect_tracked(
-    groups: &BTreeMap<String, Vec<Package>>,
-) -> Vec<&Package> {
-    groups
-        .values()
+    let groups: BTreeMap<String, Vec<ManifestEntry>> =
+        serde_json::from_slice(raw)
+            .context("Failed to parse manifest JSON")?;
+
+    Ok(groups
+        .into_values()
         .flatten()
-        .filter(|package| package.update_args.is_some())
-        .collect()
+        .filter_map(|entry| {
+            entry.update_args.map(|update_args| TrackedPackage {
+                attrpath: entry.attrpath,
+                update_args,
+            })
+        })
+        .collect())
 }
 
 fn update_all_packages(
-    packages: &[&Package],
+    packages: &[TrackedPackage],
     toplevel: &Path,
 ) -> Result<String> {
     debug!(count = packages.len(), "Update packages");
@@ -99,7 +104,6 @@ fn update_all_packages(
     let results = pool.install(|| {
         packages
             .into_par_iter()
-            .copied()
             .map(|package| {
                 if cancelled.load(Ordering::Relaxed) {
                     debug!(?package, "Cancelled by earlier failure");
@@ -133,7 +137,11 @@ fn update_all_packages(
         errors.is_empty(),
         "Failed to update {} package(s):\n{}",
         errors.len(),
-        errors.iter().map(|error| format!("{error:#}")).join("\n"),
+        errors
+            .iter()
+            .map(|error| format!("{error:#}"))
+            .collect::<Vec<_>>()
+            .join("\n"),
     );
 
     Ok(summaries.join("\n\n"))
@@ -141,14 +149,9 @@ fn update_all_packages(
 
 #[instrument]
 fn update_one_package(
-    package: &Package,
+    package: &TrackedPackage,
     toplevel: &Path,
 ) -> Result<Option<String>> {
-    let Some(update_args) = &package.update_args else {
-        debug!("Package does not track upstream");
-        return Ok(None);
-    };
-
     let commit_message_file = NamedTempFile::new()
         .context("Failed to create tempfile to store update summary")?;
 
@@ -159,7 +162,7 @@ fn update_one_package(
 
     let output = Command::new("nix-update")
         .current_dir(toplevel)
-        .args(update_args)
+        .args(&package.update_args)
         .arg("--use-github-releases")
         .arg("--write-commit-message")
         .arg(commit_message_file.path())
@@ -175,28 +178,21 @@ fn update_one_package(
         );
     }
 
-    fs::read_to_string(commit_message_file.path())
-        .context("Failed to read commit message from file")?
-        .pipe(|message| {
-            if message.trim().is_empty() {
-                None
-            } else {
-                // Add Markdown heading so that it looks nicer in pull request.
-                Some(format!("## {message}"))
-            }
-        })
-        .pipe(Ok)
+    let message = fs::read_to_string(commit_message_file.path())
+        .context("Failed to read commit message from file")?;
+    // Add Markdown heading so that it looks nicer in pull request.
+    Ok((!message.trim().is_empty()).then(|| format!("## {message}")))
 }
 
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "Tests")]
 mod tests {
-    use super::collect_tracked;
-    use super::parse_manifest;
+    use super::TrackedPackage;
+    use super::parse_tracked_packages;
 
     #[test]
     fn parses_grouped_wire_manifest_and_filters_tracked() {
-        let groups = parse_manifest(
+        let tracked = parse_tracked_packages(
             br#"{
                 "Go_1": [
                     { "attrpath": "tsuki.caddy", "updateArgs": [] },
@@ -211,33 +207,34 @@ mod tests {
         )
         .unwrap();
 
-        let tracked: Vec<_> = collect_tracked(&groups)
-            .into_iter()
-            .map(|package| {
-                let args: Vec<_> = package
-                    .update_args
-                    .as_deref()
-                    .unwrap()
-                    .iter()
-                    .map(String::as_str)
-                    .collect();
-                (package.attrpath.as_str(), args)
-            })
-            .collect();
-
         assert_eq!(
             tracked,
             [
-                ("tsuki.caddy", vec![]),
-                ("tsuki.hysteria", vec!["--version-regex", "app/v(.*)"]),
-                ("tsuki.cryslen", vec!["--version", "branch"]),
+                TrackedPackage {
+                    attrpath: "tsuki.caddy".to_owned(),
+                    update_args: vec![],
+                },
+                TrackedPackage {
+                    attrpath: "tsuki.hysteria".to_owned(),
+                    update_args: vec![
+                        "--version-regex".to_owned(),
+                        "app/v(.*)".to_owned(),
+                    ],
+                },
+                TrackedPackage {
+                    attrpath: "tsuki.cryslen".to_owned(),
+                    update_args: vec![
+                        "--version".to_owned(),
+                        "branch".to_owned(),
+                    ],
+                },
             ]
         );
     }
 
     #[test]
     fn rejects_unknown_fields() {
-        parse_manifest(
+        parse_tracked_packages(
             br#"{
                 "Rust_1": [
                     { "attrpath": "tsuki.zed", "track": {} }
