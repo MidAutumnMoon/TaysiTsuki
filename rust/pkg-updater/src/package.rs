@@ -18,7 +18,7 @@ use tracing::debug;
 use tracing::debug_span;
 use tracing::instrument;
 
-use crate::git_toplevel;
+use crate::repo_root;
 
 #[derive(Debug)]
 #[derive(Eq)]
@@ -30,7 +30,7 @@ struct TrackedPackage {
 
 #[instrument]
 pub fn update(manifest: Option<&Path>) -> Result<String> {
-    let toplevel = git_toplevel().context("Failed to get git toplevel")?;
+    let toplevel = repo_root()?;
     let manifest_path = manifest.map_or_else(
         || toplevel.join("packages/tsuki.nix"),
         Path::to_owned,

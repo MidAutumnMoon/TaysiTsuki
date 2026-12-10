@@ -6,9 +6,7 @@ use std::process::ExitCode;
 
 use anyhow::Context as _;
 use anyhow::Result;
-use anyhow::bail;
 use anyhow::ensure;
-use gix_discover::repository;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tracing::debug;
@@ -69,9 +67,7 @@ fn package_dir(
 ) -> Result<PathBuf> {
     let directory = match requested {
         Some(directory) => directory.to_owned(),
-        None => git_toplevel()
-            .context("Failed to locate the Git worktree")?
-            .join(default_relative),
+        None => repo_root()?.join(default_relative),
     };
     ensure!(
         directory.is_dir(),
@@ -123,21 +119,61 @@ fn change_description(old: &str, new: &str, reason: &str) -> String {
 }
 
 #[tracing::instrument]
-fn git_toplevel() -> Result<PathBuf> {
-    debug!("Get git repository toplevel");
-    let current_dir = env::current_dir()?;
-    // trust discarded
-    let (path, _) = gix_discover::upwards(&current_dir)
-        .context("Failed to locate git repo toplevel")?;
-    match path {
-        repository::Path::WorkTree(path) => Ok(path),
-        #[expect(
-            clippy::rest_pattern_accessible_field,
-            reason = "We don't care about the fields"
-        )]
-        repository::Path::LinkedWorkTree { .. }
-        | repository::Path::Repository(_) => {
-            bail!("Other types of repo are not handled")
-        }
+fn repo_root() -> Result<PathBuf> {
+    let current_dir = env::current_dir()
+        .context("Failed to read current working directory")?;
+    debug!(?current_dir, "Locate repository root");
+    find_repo_root(&current_dir)
+}
+
+fn find_repo_root(start: &Path) -> Result<PathBuf> {
+    start
+        .ancestors()
+        .find(|dir| dir.join(".git").exists() || dir.join(".jj").exists())
+        .map(Path::to_path_buf)
+        .with_context(|| {
+            format!(
+                "Failed to locate repository root above {}",
+                start.display()
+            )
+        })
+}
+
+#[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "Tests")]
+mod tests {
+    use std::fs;
+    use std::path::Path;
+
+    use tempfile::tempdir;
+
+    use super::find_repo_root;
+
+    #[test]
+    fn finds_repo_root_from_nested_directories() {
+        let git_root = tempdir().unwrap();
+        let git_nested = git_root.path().join("rust/pkg-updater");
+        fs::create_dir_all(git_root.path().join(".git")).unwrap();
+        fs::create_dir_all(&git_nested).unwrap();
+        assert_eq!(find_repo_root(&git_nested).unwrap(), git_root.path());
+
+        let worktree_root = tempdir().unwrap();
+        let worktree_nested =
+            worktree_root.path().join("packages/cachyos");
+        fs::write(worktree_root.path().join(".git"), "gitdir: ../main")
+            .unwrap();
+        fs::create_dir_all(&worktree_nested).unwrap();
+        assert_eq!(
+            find_repo_root(&worktree_nested).unwrap(),
+            worktree_root.path()
+        );
+
+        let jj_root = tempdir().unwrap();
+        let jj_nested = jj_root.path().join("packages/firefox-bin");
+        fs::create_dir_all(jj_root.path().join(".jj")).unwrap();
+        fs::create_dir_all(&jj_nested).unwrap();
+        assert_eq!(find_repo_root(&jj_nested).unwrap(), jj_root.path());
+
+        find_repo_root(Path::new("/")).unwrap_err();
     }
 }
