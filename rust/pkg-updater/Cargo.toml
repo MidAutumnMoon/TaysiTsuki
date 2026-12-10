@@ -19,7 +19,6 @@ tap = "1.0.1"
 tar = "0.4.44"
 tempfile = "3.23.0"
 tracing = "0.1.41"
-ureq = { version = "3.4.1", default-features = false, features = ["rustls"] }
 zstd = "0.14.0"
 
 [lints]

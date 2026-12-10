@@ -1,5 +1,6 @@
 {
-    aws-lc,
+    curl,
+    lib,
     pkg-config,
     zstd,
     tsuki,
@@ -18,9 +19,12 @@ tsuki.rust.buildRustPackage rec {
 
     nativeBuildInputs = [ pkg-config ];
     buildInputs = [
-        aws-lc
         zstd
     ];
+
+    env = {
+        CFG_CURL = lib.getExe curl;
+    };
 
     meta.mainProgram = pname;
 }

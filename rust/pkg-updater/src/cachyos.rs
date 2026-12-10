@@ -16,12 +16,10 @@ use anyhow::ensure;
 use serde::Deserialize;
 use serde::Serialize;
 use tempfile::tempdir;
-use ureq::Agent;
 
 use crate::checksum::Checksum;
-use crate::checksum::HashingWriter;
+use crate::curl;
 use crate::git_toplevel;
-use crate::http_agent;
 use crate::kernel_config::KernelConfig;
 use crate::write_if_changed;
 
@@ -94,7 +92,7 @@ pub fn run(args: Args) -> Result<ExitCode> {
 fn check(package_dir: Option<&Path>) -> Result<ExitCode> {
     let directory = package_directory(package_dir)?;
     let pinned = Release::load(&directory.join("release.json"))?;
-    let upstream = fetch_upstream(&http_agent())?;
+    let upstream = fetch_upstream()?;
 
     if pinned.matches_upstream(&upstream) {
         println!("{} is up to date.", upstream.label());
@@ -110,10 +108,9 @@ fn update(package_dir: Option<&Path>, force: bool) -> Result<()> {
     let release_path = directory.join("release.json");
     let config_path = directory.join("config.json");
     let pinned = Release::load(&release_path)?;
-    let agent = http_agent();
 
     eprintln!("Checking the {REPOSITORY} repository database...");
-    let upstream = fetch_upstream(&agent)?;
+    let upstream = fetch_upstream()?;
     if !force && pinned.matches_upstream(&upstream) {
         eprintln!("{} is already up to date.", upstream.label());
         return Ok(());
@@ -124,8 +121,8 @@ fn update(package_dir: Option<&Path>, force: bool) -> Result<()> {
     let kernel_path = temporary.path().join(upstream.kernel.file_name()?);
     let headers_path =
         temporary.path().join(upstream.headers.file_name()?);
-    download_verified(&agent, &upstream.kernel, &kernel_path)?;
-    download_verified(&agent, &upstream.headers, &headers_path)?;
+    download_verified(&upstream.kernel, &kernel_path)?;
+    download_verified(&upstream.headers, &headers_path)?;
 
     let extracted =
         inspect_release_archives(&kernel_path, &headers_path, &upstream)?;
@@ -237,8 +234,8 @@ impl UpstreamRelease {
     }
 }
 
-fn fetch_upstream(agent: &Agent) -> Result<UpstreamRelease> {
-    let (kernel, headers) = fetch_kernel_and_headers(agent)?;
+fn fetch_upstream() -> Result<UpstreamRelease> {
+    let (kernel, headers) = fetch_kernel_and_headers()?;
     ensure!(
         kernel.version == headers.version,
         "CachyOS kernel and headers versions differ: {} vs {}",
@@ -290,20 +287,11 @@ impl RepoPackage {
 /// Download the pacman repository database of the mirror, which describes
 /// exactly the packages the mirror currently serves, and select the pinned
 /// kernel and its headers from it.
-fn fetch_kernel_and_headers(
-    agent: &Agent,
-) -> Result<(RepoPackage, RepoPackage)> {
+fn fetch_kernel_and_headers() -> Result<(RepoPackage, RepoPackage)> {
     let url = format!(
         "{MIRROR_ORIGIN}/repo/{ARCHITECTURE}/{REPOSITORY}/{REPOSITORY}.db"
     );
-    let mut response = agent
-        .get(&url)
-        .call()
-        .with_context(|| format!("Failed to fetch {url}"))?;
-    let bytes = response
-        .body_mut()
-        .read_to_vec()
-        .with_context(|| format!("Failed to read {url}"))?;
+    let bytes = curl::get(&url)?;
     select_kernel_and_headers(&bytes, &url)
 }
 
@@ -457,29 +445,10 @@ fn kernel_version(package_version: &str) -> Result<&str> {
     Ok(version)
 }
 
-fn download_verified(
-    agent: &Agent,
-    package: &Package,
-    destination: &Path,
-) -> Result<()> {
+fn download_verified(package: &Package, destination: &Path) -> Result<()> {
     eprintln!("Downloading {}", package.url);
-    let mut response = agent
-        .get(&package.url)
-        .call()
-        .with_context(|| format!("Failed to download {}", package.url))?;
-    let mut source = io::BufReader::with_capacity(
-        1024 * 1024,
-        response.body_mut().as_reader(),
-    );
-    let mut output =
-        HashingWriter::new(File::create(destination).with_context(
-            || format!("Failed to create {}", destination.display()),
-        )?);
-    let size = io::copy(&mut source, &mut output).with_context(|| {
-        format!("Failed while downloading {}", package.url)
-    })?;
-    let actual = output.finish();
-
+    curl::download(&package.url, destination)?;
+    let actual = Checksum::digest_file(destination)?;
     let actual_sri = actual.sri();
     ensure!(
         actual_sri == package.hash,
@@ -487,7 +456,7 @@ fn download_verified(
         package.url,
         package.hash
     );
-    eprintln!("Verified {actual} ({size} bytes).");
+    eprintln!("Verified {actual}.");
     Ok(())
 }
 

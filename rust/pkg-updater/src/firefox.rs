@@ -3,6 +3,7 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::str;
 use std::str::FromStr as _;
 
 use anyhow::Context as _;
@@ -10,11 +11,10 @@ use anyhow::Result;
 use anyhow::ensure;
 use serde::Deserialize;
 use serde::Serialize;
-use ureq::Agent;
 
 use crate::checksum::Checksum;
+use crate::curl;
 use crate::git_toplevel;
-use crate::http_agent;
 use crate::write_if_changed;
 
 const PACKAGE_NAME: &str = "firefox-bin";
@@ -70,8 +70,7 @@ fn check(package_dir: Option<&Path>) -> Result<ExitCode> {
     let directory = package_directory(package_dir)?;
     let pinned = Release::load(&directory.join("release.json"))?;
     let pinned_version = FirefoxVersion::parse(&pinned.version)?;
-    let agent = http_agent();
-    let upstream = fetch_upstream(&agent)?;
+    let upstream = fetch_upstream()?;
     let upstream_version = FirefoxVersion::parse(&upstream.version)?;
 
     if pinned == upstream {
@@ -95,10 +94,9 @@ fn update(package_dir: Option<&Path>, force: bool) -> Result<()> {
     let release_path = directory.join("release.json");
     let pinned = Release::load(&release_path)?;
     let pinned_version = FirefoxVersion::parse(&pinned.version)?;
-    let agent = http_agent();
 
     eprintln!("Checking Mozilla Firefox release metadata...");
-    let upstream = fetch_upstream(&agent)?;
+    let upstream = fetch_upstream()?;
     let upstream_version = FirefoxVersion::parse(&upstream.version)?;
 
     if !force && pinned == upstream {
@@ -114,11 +112,12 @@ fn update(package_dir: Option<&Path>, force: bool) -> Result<()> {
         return Ok(());
     }
 
-    verify_sources(&agent, &upstream.sources)?;
+    verify_sources(&upstream.sources)?;
 
     let description = change_description(&pinned, &upstream);
     let release_json = upstream.render_json()?;
-    let changed = write_if_changed(&release_path, release_json.as_bytes())?;
+    let changed =
+        write_if_changed(&release_path, release_json.as_bytes())?;
 
     if changed {
         eprintln!("Pinned {}.", upstream.label());
@@ -148,38 +147,23 @@ fn package_directory(requested: Option<&Path>) -> Result<PathBuf> {
     Ok(directory)
 }
 
-fn fetch_upstream(agent: &Agent) -> Result<Release> {
-    let mut metadata_response = agent
-        .get(RELEASES_METADATA_URL)
-        .call()
-        .with_context(|| {
-            format!("Failed to fetch {RELEASES_METADATA_URL}")
-        })?;
-    let metadata_bytes = metadata_response
-        .body_mut()
-        .read_to_vec()
-        .with_context(|| {
-            format!("Failed to read {RELEASES_METADATA_URL}")
-        })?;
+fn fetch_upstream() -> Result<Release> {
+    let metadata_bytes = curl::get(RELEASES_METADATA_URL)?;
     let version = select_latest_patched_version(&metadata_bytes)?;
 
-    let sums_url = format!("{ARCHIVE_RELEASES_ORIGIN}/{version}/SHA256SUMS");
-    let mut sums_response = agent
-        .get(&sums_url)
-        .call()
-        .with_context(|| format!("Failed to fetch {sums_url}"))?;
-    let sums_text = sums_response
-        .body_mut()
-        .read_to_string()
-        .with_context(|| format!("Failed to read {sums_url}"))?;
-    let sources = parse_sha256sums(&sums_text, &version)?;
+    let sums_url =
+        format!("{ARCHIVE_RELEASES_ORIGIN}/{version}/SHA256SUMS");
+    let sums_bytes = curl::get(&sums_url)?;
+    let sums_text = str::from_utf8(&sums_bytes)
+        .with_context(|| format!("Invalid UTF-8 in {sums_url}"))?;
+    let sources = parse_sha256sums(sums_text, &version)?;
 
     Ok(Release { version, sources })
 }
 
-fn verify_sources(agent: &Agent, sources: &[Source]) -> Result<()> {
+fn verify_sources(sources: &[Source]) -> Result<()> {
     for source in sources {
-        agent.head(&source.url).call().with_context(|| {
+        curl::head(&source.url).with_context(|| {
             format!("Failed to verify Firefox archive URL {}", source.url)
         })?;
     }
@@ -214,7 +198,9 @@ fn select_latest_patched_version(raw: &[u8]) -> Result<String> {
                 return None;
             }
             let parsed = FirefoxVersion::parse(&entry.version).ok()?;
-            parsed.is_patched().then_some((parsed, entry.version.as_str()))
+            parsed
+                .is_patched()
+                .then_some((parsed, entry.version.as_str()))
         })
         .max_by_key(|&(parsed, _)| parsed)
         .map(|(_, version)| version.to_owned())
@@ -223,10 +209,7 @@ fn select_latest_patched_version(raw: &[u8]) -> Result<String> {
 
 fn parse_sha256sums(raw: &str, version: &str) -> Result<Vec<Source>> {
     let targets = ARCHITECTURES.map(|arch| {
-        (
-            arch,
-            format!("{arch}/{LOCALE}/firefox-{version}.tar.xz"),
-        )
+        (arch, format!("{arch}/{LOCALE}/firefox-{version}.tar.xz"))
     });
     let mut hashes: [Option<String>; 2] = [None, None];
 
@@ -239,7 +222,8 @@ fn parse_sha256sums(raw: &str, version: &str) -> Result<Vec<Source>> {
             trimmed.split_once("  ").with_context(|| {
                 format!("Malformed SHA256SUMS line: {trimmed:?}")
             })?;
-        for ((_, expected_path), slot) in targets.iter().zip(hashes.iter_mut())
+        for ((_, expected_path), slot) in
+            targets.iter().zip(hashes.iter_mut())
         {
             if relative_path == expected_path {
                 ensure!(
@@ -248,7 +232,9 @@ fn parse_sha256sums(raw: &str, version: &str) -> Result<Vec<Source>> {
                 );
                 let checksum = Checksum::from_str(digest_hex)
                     .with_context(|| {
-                        format!("Invalid SHA256 digest for {expected_path}")
+                        format!(
+                            "Invalid SHA256 digest for {expected_path}"
+                        )
                     })?;
                 *slot = Some(checksum.sri());
             }
@@ -263,7 +249,9 @@ fn parse_sha256sums(raw: &str, version: &str) -> Result<Vec<Source>> {
                 format!("Missing SHA256SUMS entry for {relative_path}")
             })?;
             Ok(Source {
-                url: format!("{ARCHIVE_RELEASES_ORIGIN}/{version}/{relative_path}"),
+                url: format!(
+                    "{ARCHIVE_RELEASES_ORIGIN}/{version}/{relative_path}"
+                ),
                 locale: LOCALE.to_owned(),
                 arch: arch.to_owned(),
                 sha256,
@@ -327,7 +315,8 @@ fn parse_numeric_segment(
     label: &str,
 ) -> Result<u32> {
     ensure!(
-        !segment.is_empty() && segment.bytes().all(|byte| byte.is_ascii_digit()),
+        !segment.is_empty()
+            && segment.bytes().all(|byte| byte.is_ascii_digit()),
         "Invalid {label} component in Firefox version {raw:?}"
     );
     ensure!(
@@ -380,7 +369,9 @@ fn change_description(pinned: &Release, upstream: &Release) -> String {
     let old = pinned.label();
     let new = upstream.label();
     if old == new {
-        format!("Refreshed `{new}` because the upstream checksums changed.")
+        format!(
+            "Refreshed `{new}` because the upstream checksums changed."
+        )
     } else {
         format!("Updated `{old}` to `{new}`.")
     }

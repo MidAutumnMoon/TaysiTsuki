@@ -2,8 +2,10 @@ use std::fmt;
 use std::fs::File;
 use std::io;
 use std::io::Write;
+use std::path::Path;
 use std::str::FromStr;
 
+use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
@@ -12,42 +14,36 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use sha2::Digest as _;
 use sha2::Sha256;
 
-/// Hashes everything written while forwarding it to the file.
-pub struct HashingWriter {
-    output: File,
-    hasher: Sha256,
-}
-
-impl HashingWriter {
-    pub fn new(output: File) -> Self {
-        Self {
-            output,
-            hasher: Sha256::new(),
-        }
-    }
-
-    pub fn finish(self) -> Checksum {
-        Checksum(self.hasher.finalize().into())
-    }
-}
-
-impl Write for HashingWriter {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.hasher.update(buf);
-        self.output.write(buf)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        self.output.flush()
-    }
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Checksum([u8; 32]);
 
 impl Checksum {
     pub fn digest(bytes: &[u8]) -> Self {
         Self(Sha256::digest(bytes).into())
+    }
+
+    pub fn digest_file(path: &Path) -> Result<Self> {
+        struct HashWriter(Sha256);
+
+        impl Write for HashWriter {
+            fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+                self.0.update(buf);
+                Ok(buf.len())
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let mut file = File::open(path).with_context(|| {
+            format!("Failed to open {}", path.display())
+        })?;
+        let mut writer = HashWriter(Sha256::new());
+        io::copy(&mut file, &mut writer).with_context(|| {
+            format!("Failed to read {}", path.display())
+        })?;
+        Ok(Self(writer.0.finalize().into()))
     }
 
     pub fn sri(self) -> String {
@@ -98,16 +94,21 @@ mod tests {
     use std::io::Write as _;
     use std::str::FromStr as _;
 
+    use tempfile::NamedTempFile;
+
     use super::Checksum;
-    use super::HashingWriter;
 
     #[test]
-    fn hashing_writer_digests_what_it_writes() {
-        let mut writer = HashingWriter::new(tempfile::tempfile().unwrap());
-        writer.write_all(b"linux-").unwrap();
-        writer.write_all(b"cachyos").unwrap();
+    fn digests_file_contents() {
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all(b"linux-").unwrap();
+        file.write_all(b"cachyos").unwrap();
+        file.flush().unwrap();
 
-        assert_eq!(writer.finish(), Checksum::digest(b"linux-cachyos"));
+        assert_eq!(
+            Checksum::digest_file(file.path()).unwrap(),
+            Checksum::digest(b"linux-cachyos")
+        );
     }
 
     #[test]
