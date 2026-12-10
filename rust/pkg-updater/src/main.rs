@@ -1,16 +1,23 @@
 use std::env;
+use std::fs;
+use std::path::Path;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::bail;
 use gix_discover::repository;
 use tracing::debug;
+use ureq::Agent;
 
 use crate::cachyos::Args as CachyosArgs;
+use crate::firefox::Args as FirefoxArgs;
 
 mod cachyos;
+mod checksum;
+mod firefox;
 mod kernel_config;
 mod package;
 
@@ -30,6 +37,9 @@ enum App {
 
     /// Maintain the prebuilt CachyOS kernel pin.
     Cachyos(CachyosArgs),
+
+    /// Maintain the Mozilla Firefox binary pin.
+    Firefox(FirefoxArgs),
 }
 
 fn main() -> Result<ExitCode> {
@@ -46,7 +56,30 @@ fn main() -> Result<ExitCode> {
         }
 
         App::Cachyos(args) => cachyos::run(args),
+        App::Firefox(args) => firefox::run(args),
     }
+}
+
+fn http_agent() -> Agent {
+    Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(30)))
+        .timeout_global(Some(Duration::from_mins(15)))
+        .user_agent(concat!(
+            env!("CARGO_PKG_NAME"),
+            "/",
+            env!("CARGO_PKG_VERSION")
+        ))
+        .build()
+        .into()
+}
+
+fn write_if_changed(path: &Path, content: &[u8]) -> Result<bool> {
+    if fs::read(path).is_ok_and(|current| current == content) {
+        return Ok(false);
+    }
+    fs::write(path, content)
+        .with_context(|| format!("Failed to write {}", path.display()))?;
+    Ok(true)
 }
 
 #[tracing::instrument]

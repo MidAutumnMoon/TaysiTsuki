@@ -125,6 +125,7 @@ finalize {
         })
         (tsuki "omp")
         (tsuki "zcode" null)
+        (tsuki "firefox-bin" null)
     ];
 
     Go_1 = [

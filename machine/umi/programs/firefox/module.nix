@@ -6,9 +6,10 @@
         enable = true;
         wrapperConfig = {
             speechSynthesisSupport = false;
+            allowDowngrade = true;
         };
         # nativeMessagingHosts.packages = [ pkgs.firefoxpwa ];
-        package = pkgs.firefox-bin;
+        package = pkgs.tsuki.firefox-bin;
     };
 
     environment.systemPackages = [

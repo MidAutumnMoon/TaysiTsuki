@@ -46,6 +46,11 @@ jobs:
           "$RUNNER_TEMP/pkg-updater/bin/pkg-updater" cachyos update \
             >> "$RUNNER_TEMP/summary.md"
 
+      - name: Update Firefox
+        run: |
+          "$RUNNER_TEMP/pkg-updater/bin/pkg-updater" firefox update \
+            >> "$RUNNER_TEMP/summary.md"
+
       - name: Open PR
         uses: peter-evans/create-pull-request@v8
         with:

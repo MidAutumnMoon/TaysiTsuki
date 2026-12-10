@@ -1,5 +1,4 @@
 use std::ffi::OsStr;
-use std::fmt;
 use std::fs;
 use std::fs::File;
 use std::io;
@@ -9,23 +8,22 @@ use std::path::Components;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::Duration;
 
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::Deserialize;
 use serde::Serialize;
-use sha2::Digest as _;
-use sha2::Sha256;
 use tempfile::tempdir;
 use ureq::Agent;
 
+use crate::checksum::Checksum;
+use crate::checksum::HashingWriter;
 use crate::git_toplevel;
+use crate::http_agent;
 use crate::kernel_config::KernelConfig;
+use crate::write_if_changed;
 
 const PACKAGE_NAME: &str = "linux-cachyos";
 const REPOSITORY: &str = "cachyos-v3";
@@ -459,19 +457,6 @@ fn kernel_version(package_version: &str) -> Result<&str> {
     Ok(version)
 }
 
-fn http_agent() -> Agent {
-    Agent::config_builder()
-        .timeout_connect(Some(Duration::from_secs(30)))
-        .timeout_global(Some(Duration::from_mins(15)))
-        .user_agent(concat!(
-            env!("CARGO_PKG_NAME"),
-            "/",
-            env!("CARGO_PKG_VERSION")
-        ))
-        .build()
-        .into()
-}
-
 fn download_verified(
     agent: &Agent,
     package: &Package,
@@ -504,86 +489,6 @@ fn download_verified(
     );
     eprintln!("Verified {actual} ({size} bytes).");
     Ok(())
-}
-
-/// Hashes everything written while forwarding it to the file.
-struct HashingWriter {
-    output: File,
-    hasher: Sha256,
-}
-
-impl HashingWriter {
-    fn new(output: File) -> Self {
-        Self {
-            output,
-            hasher: Sha256::new(),
-        }
-    }
-
-    fn finish(self) -> Checksum {
-        Checksum(self.hasher.finalize().into())
-    }
-}
-
-impl std::io::Write for HashingWriter {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.hasher.update(buf);
-        self.output.write(buf)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        self.output.flush()
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-struct Checksum([u8; 32]);
-
-impl Checksum {
-    fn digest(bytes: &[u8]) -> Self {
-        Self(Sha256::digest(bytes).into())
-    }
-
-    fn sri(self) -> String {
-        format!("sha256-{}", BASE64.encode(self.0))
-    }
-}
-
-impl std::str::FromStr for Checksum {
-    type Err = anyhow::Error;
-
-    fn from_str(value: &str) -> Result<Self> {
-        ensure!(
-            value.len() == 64,
-            "Expected 64 hexadecimal characters, got {}",
-            value.len()
-        );
-        let mut bytes = [0_u8; 32];
-        let (pairs, _) = value.as_bytes().as_chunks::<2>();
-        for (byte, &[high, low]) in bytes.iter_mut().zip(pairs) {
-            *byte =
-                (hex_nibble(high, value)? << 4) | hex_nibble(low, value)?;
-        }
-        Ok(Self(bytes))
-    }
-}
-
-fn hex_nibble(byte: u8, checksum: &str) -> Result<u8> {
-    match byte {
-        b'0'..=b'9' => Ok(byte - b'0'),
-        b'a'..=b'f' => Ok(byte - b'a' + 10),
-        b'A'..=b'F' => Ok(byte - b'A' + 10),
-        _ => bail!("Invalid hexadecimal checksum {checksum:?}"),
-    }
-}
-
-impl fmt::Display for Checksum {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for byte in self.0 {
-            write!(f, "{byte:02x}")?;
-        }
-        Ok(())
-    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -955,23 +860,9 @@ fn inspect_release_archives(
     })
 }
 
-fn write_if_changed(path: &Path, content: &[u8]) -> Result<bool> {
-    if fs::read(path).is_ok_and(|current| current == content) {
-        return Ok(false);
-    }
-    fs::write(path, content)
-        .with_context(|| format!("Failed to write {}", path.display()))?;
-    Ok(true)
-}
-
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "Tests")]
 mod tests {
-    use std::io::Write as _;
-    use std::str::FromStr as _;
-
-    use super::Checksum;
-    use super::HashingWriter;
     use super::kernel_version;
     use super::parse_repo_desc;
     use super::select_kernel_and_headers;
@@ -1115,28 +1006,6 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("linux-cachyos-headers"));
-    }
-
-    #[test]
-    fn hashing_writer_digests_what_it_writes() {
-        let mut writer = HashingWriter::new(tempfile::tempfile().unwrap());
-        writer.write_all(b"linux-").unwrap();
-        writer.write_all(b"cachyos").unwrap();
-
-        assert_eq!(writer.finish(), Checksum::digest(b"linux-cachyos"));
-    }
-
-    #[test]
-    fn converts_hex_checksum_to_nix_sri() {
-        let checksum = Checksum::from_str(
-            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        )
-        .unwrap();
-
-        assert_eq!(
-            checksum.sri(),
-            "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
-        );
     }
 
     #[test]
