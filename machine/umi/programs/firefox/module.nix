@@ -125,6 +125,7 @@
         "browser.tabs.groups.hoverPreview.enabled" = false;
         "browser.ml.linkPreview.enabled" = false;
         "browser.tabs.loadBookmarksInTabs" = true;
+        "browser.tabs.loadUILinkInTab" = true; # 162.0+
 
         "dom.netinfo.enabled" = false;
         "dom.battery.enabled" = false;
