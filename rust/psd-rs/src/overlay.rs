@@ -1,6 +1,5 @@
 //! Wrapper around the `fuse-overlayfs` and `fusermount3` binaries.
 
-use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 use std::process::Command;
@@ -263,7 +262,7 @@ enum RuntimeEntryState {
 }
 
 fn runtime_entry_state(path: &Path) -> Result<RuntimeEntryState> {
-    match fs::symlink_metadata(path) {
+    match fs_err::symlink_metadata(path) {
         Ok(_) => Ok(RuntimeEntryState::Present),
         Err(error) if error.kind() == ErrorKind::NotFound => {
             Ok(RuntimeEntryState::Missing)
@@ -271,14 +270,12 @@ fn runtime_entry_state(path: &Path) -> Result<RuntimeEntryState> {
         Err(error) if error.kind() == ErrorKind::NotConnected => {
             Ok(RuntimeEntryState::Disconnected)
         }
-        Err(error) => Err(error).with_context(|| {
-            format!("inspect runtime path {}", path.display())
-        }),
+        Err(error) => Err(error.into()),
     }
 }
 
 fn probe_connected_mount(path: &Path) -> Result<MountState> {
-    let mut entries = match fs::read_dir(path) {
+    let mut entries = match fs_err::read_dir(path) {
         Ok(entries) => entries,
         Err(error) if error.kind() == ErrorKind::NotConnected => {
             warn!(
@@ -288,9 +285,7 @@ fn probe_connected_mount(path: &Path) -> Result<MountState> {
             return Ok(MountState::Disconnected);
         }
         Err(error) => {
-            return Err(error).with_context(|| {
-                format!("probe mounted path {}", path.display())
-            });
+            return Err(error.into());
         }
     };
     match entries.next() {
@@ -301,9 +296,7 @@ fn probe_connected_mount(path: &Path) -> Result<MountState> {
             );
             Ok(MountState::Disconnected)
         }
-        Some(Err(error)) => Err(error).with_context(|| {
-            format!("read mounted path {}", path.display())
-        }),
+        Some(Err(error)) => Err(error.into()),
         Some(Ok(_)) | None => Ok(MountState::Mounted),
     }
 }

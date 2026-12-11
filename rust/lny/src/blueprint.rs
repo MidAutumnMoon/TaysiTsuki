@@ -96,8 +96,7 @@ impl Blueprint {
         if !path.is_file() {
             bail!(r#"The given path "{}" is not file"#, path.display());
         }
-        let raw = std::fs::read_to_string(path)
-            .context("Failed to read blueprint file")?;
+        let raw = fs_err::read_to_string(path)?;
         Ok(Self::from_str(&raw)
             .context("Failed to parse the blueprint's content")?)
     }

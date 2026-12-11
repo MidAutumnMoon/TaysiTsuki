@@ -6,9 +6,8 @@
 //! touching data. It restores the newer durable copy and clears stale tmpfs
 //! state before another overlay is mounted.
 
-use std::fs;
+use fs_err::os::unix::fs::symlink;
 use std::io::ErrorKind;
-use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::time::SystemTime;
 
@@ -52,13 +51,7 @@ fn recover_state(
     match state {
         SessionState::Live => return Ok(RecoverOutcome::Live),
         SessionState::OrphanMount => {
-            symlink(&paths.tmp, &paths.dir).with_context(|| {
-                format!(
-                    "reattach {} -> {}",
-                    paths.dir.display(),
-                    paths.tmp.display()
-                )
-            })?;
+            symlink(&paths.tmp, &paths.dir)?;
             info!(
                 dir = %paths.dir.display(),
                 tmp = %paths.tmp.display(),
@@ -91,9 +84,7 @@ fn recover_state(
     let target = pick_recovery_target(paths)?;
 
     if state == SessionState::StaleSymlink {
-        fs::remove_file(&paths.dir).with_context(|| {
-            format!("unlink stale {}", paths.dir.display())
-        })?;
+        fs_err::remove_file(&paths.dir)?;
     }
 
     let Some(target) = target else {
@@ -120,9 +111,7 @@ fn recover_state(
         &paths.backup
     };
 
-    fs::rename(target, &paths.dir).with_context(|| {
-        format!("rename {} -> {}", target.display(), paths.dir.display())
-    })?;
+    fs_err::rename(target, &paths.dir)?;
     remove_directory_if_present(other)?;
     checkpoint::remove_marker(&paths.dir)?;
     checkpoint::remove_legacy_marker(paths)?;
@@ -147,7 +136,7 @@ fn reconnect_disconnected(paths: &ProfilePaths) -> Result<()> {
     overlay::unmount(&paths.tmp)
         .context("detach disconnected FUSE mount")?;
 
-    match fs::symlink_metadata(&paths.tmp) {
+    match fs_err::symlink_metadata(&paths.tmp) {
         Ok(metadata) if metadata.is_dir() => {}
         Ok(_) => {
             bail!(
@@ -157,30 +146,17 @@ fn reconnect_disconnected(paths: &ProfilePaths) -> Result<()> {
             );
         }
         Err(error) if error.kind() == ErrorKind::NotFound => {
-            fs::create_dir_all(&paths.tmp).with_context(|| {
-                format!("recreate mountpoint {}", paths.tmp.display())
-            })?;
+            fs_err::create_dir_all(&paths.tmp)?;
         }
         Err(error) => {
-            return Err(error).with_context(|| {
-                format!(
-                    "inspect detached mountpoint {}",
-                    paths.tmp.display()
-                )
-            });
+            return Err(error.into());
         }
     }
 
     overlay::mount(&paths.backup, &paths.upper, &paths.work, &paths.tmp)
         .context("remount existing overlay state")?;
     if link_missing {
-        symlink(&paths.tmp, &paths.dir).with_context(|| {
-            format!(
-                "reattach {} -> {}",
-                paths.dir.display(),
-                paths.tmp.display()
-            )
-        })?;
+        symlink(&paths.tmp, &paths.dir)?;
     }
 
     info!(
@@ -192,15 +168,13 @@ fn reconnect_disconnected(paths: &ProfilePaths) -> Result<()> {
 }
 
 fn managed_link_missing(paths: &ProfilePaths) -> Result<bool> {
-    let metadata = match fs::symlink_metadata(&paths.dir) {
+    let metadata = match fs_err::symlink_metadata(&paths.dir) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == ErrorKind::NotFound => {
             return Ok(true);
         }
         Err(error) => {
-            return Err(error).with_context(|| {
-                format!("inspect {}", paths.dir.display())
-            });
+            return Err(error.into());
         }
     };
     if !metadata.file_type().is_symlink() {
@@ -209,9 +183,7 @@ fn managed_link_missing(paths: &ProfilePaths) -> Result<bool> {
             paths.dir.display()
         );
     }
-    let target = fs::read_link(&paths.dir).with_context(|| {
-        format!("read symlink {}", paths.dir.display())
-    })?;
+    let target = fs_err::read_link(&paths.dir)?;
     if target != paths.tmp {
         bail!(
             "{} points to {}, not psd's expected {}; refusing to reconnect",
@@ -224,9 +196,7 @@ fn managed_link_missing(paths: &ProfilePaths) -> Result<bool> {
 }
 
 fn require_plain_directory(path: &Path) -> Result<()> {
-    let metadata = fs::symlink_metadata(path).with_context(|| {
-        format!("inspect required directory {}", path.display())
-    })?;
+    let metadata = fs_err::symlink_metadata(path)?;
     if !metadata.is_dir() {
         bail!("{} is not a plain directory", path.display());
     }
@@ -261,25 +231,19 @@ fn directory_mtime(
     path: &Path,
     reject_empty: bool,
 ) -> Result<Option<SystemTime>> {
-    let metadata = match fs::symlink_metadata(path) {
+    let metadata = match fs_err::symlink_metadata(path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == ErrorKind::NotFound => {
             return Ok(None);
         }
         Err(error) => {
-            return Err(error)
-                .with_context(|| format!("inspect {}", path.display()));
+            return Err(error.into());
         }
     };
     if !metadata.is_dir() {
         bail!("{} is not a plain recovery directory", path.display());
     }
-    if reject_empty
-        && fs::read_dir(path)
-            .with_context(|| format!("read {}", path.display()))?
-            .next()
-            .is_none()
-    {
+    if reject_empty && fs_err::read_dir(path)?.next().is_none() {
         return Ok(None);
     }
     metadata
@@ -289,13 +253,11 @@ fn directory_mtime(
 }
 
 fn ensure_empty_unmounted_mountpoint(paths: &ProfilePaths) -> Result<()> {
-    let metadata = match fs::symlink_metadata(&paths.tmp) {
+    let metadata = match fs_err::symlink_metadata(&paths.tmp) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
         Err(error) => {
-            return Err(error).with_context(|| {
-                format!("inspect {}", paths.tmp.display())
-            });
+            return Err(error.into());
         }
     };
     if !metadata.is_dir() {
@@ -304,13 +266,7 @@ fn ensure_empty_unmounted_mountpoint(paths: &ProfilePaths) -> Result<()> {
             paths.tmp.display()
         );
     }
-    if fs::read_dir(&paths.tmp)
-        .with_context(|| format!("read {}", paths.tmp.display()))?
-        .next()
-        .transpose()
-        .with_context(|| format!("read entry in {}", paths.tmp.display()))?
-        .is_some()
-    {
+    if fs_err::read_dir(&paths.tmp)?.next().transpose()?.is_some() {
         bail!(
             "{} contains data after its overlay disappeared; refusing \
              recovery to preserve possible post-unmount writes",
@@ -321,15 +277,15 @@ fn ensure_empty_unmounted_mountpoint(paths: &ProfilePaths) -> Result<()> {
 }
 
 fn remove_directory_if_present(path: &Path) -> Result<()> {
-    match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.is_dir() => fs::remove_dir_all(path)
-            .with_context(|| format!("remove {}", path.display())),
+    match fs_err::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_dir() => {
+            Ok(fs_err::remove_dir_all(path)?)
+        }
         Ok(_) => {
             bail!("{} is not psd's managed directory", path.display())
         }
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error)
-            .with_context(|| format!("inspect {}", path.display())),
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -343,6 +299,7 @@ fn cleanup_runtime(paths: &ProfilePaths) -> Result<()> {
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "Tests")]
 mod tests {
+    use std::fs;
     use std::fs::create_dir_all;
     use std::fs::write;
     use std::thread::sleep;

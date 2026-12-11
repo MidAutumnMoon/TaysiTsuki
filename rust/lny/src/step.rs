@@ -1,7 +1,8 @@
+use fs_err::os::unix::fs::symlink;
+use fs_err::remove_file;
+use fs_err::rename;
 use std::collections::VecDeque;
-use std::fs::remove_file;
-use std::fs::rename;
-use std::os::unix::fs::symlink;
+use std::io::ErrorKind;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -367,9 +368,7 @@ impl Step {
         }
 
         debug!("ready to create the real symlink");
-        symlink(src, dst).context_with(|| {
-            format!(r#"Failed to create symlink "{}""#, dst.display())
-        })?;
+        symlink(src, dst)?;
 
         Ok(())
     }
@@ -457,25 +456,18 @@ impl Step {
             trace!(?tmp_dst);
             tmp_dst
         };
-        symlink(new_src, &tmp_dst).context_with(|| {
-            format!(
-                r#"Failed to link to the temporary target "{}", \
-                    the existing symlink is intact"#,
-                tmp_dst.display(),
-            )
-        })?;
-        let rename_ret = rename(&tmp_dst, dst).context_with(|| {
-            format!(r#"Failed to replace symlink "{}""#, dst.display())
-        });
+        symlink(new_src, &tmp_dst).context(
+            "failed to link to the temporary target; \
+             the existing symlink is intact",
+        )?;
+        let rename_ret = rename(&tmp_dst, dst);
         if let Err(rename_err) = rename_ret {
             debug!("error when renaming symlink, remove tmp file");
             if let Err(cleanup_err) = remove_file(&tmp_dst) {
                 return Err(report!(cleanup_err)
                     .context(format!(
-                        r#"Failed to remove intermediate symlink \
-                            "{}", filesystem might be cooked. \
-                            Original rename error: {rename_err}"#,
-                        tmp_dst.display(),
+                        "filesystem might be cooked; \
+                         original rename error: {rename_err}",
                     ))
                     .into());
             }
@@ -509,9 +501,7 @@ impl Step {
         }
 
         debug!("ready to remove the old symlink");
-        remove_file(dst).context_with(|| {
-            format!(r#"Failed to remove symlink "{}""#, dst.display())
-        })?;
+        remove_file(dst)?;
 
         if let Some(parent) = dst.parent() {
             Self::remove_empty_parent_dirs(parent)?;
@@ -555,15 +545,7 @@ impl Step {
                 );
             }
             DstFact::Exist => {
-                let metadata = new_symlink
-                    .dst
-                    .symlink_metadata()
-                    .context_with(|| {
-                        format!(
-                            r#"Failed to inspect collapse destination "{}""#,
-                            new_symlink.dst.display()
-                        )
-                    })?;
+                let metadata = fs_err::symlink_metadata(&new_symlink.dst)?;
                 if !metadata.is_dir() {
                     bail!(
                         r#"Symlink target "{}" is occupied by another file"#,
@@ -635,15 +617,7 @@ impl Step {
             }
             DstFact::NotExist => {}
             DstFact::Exist => {
-                let metadata = old_symlink
-                    .dst
-                    .symlink_metadata()
-                    .context_with(|| {
-                        format!(
-                            r#"Failed to inspect expansion destination "{}""#,
-                            old_symlink.dst.display()
-                        )
-                    })?;
+                let metadata = fs_err::symlink_metadata(&old_symlink.dst)?;
                 if !metadata.is_dir() {
                     bail!(
                         r#"Symlink target "{}" is not controlled by us, \
@@ -678,16 +652,9 @@ impl Step {
             return Ok(false);
         }
 
-        let entries = path.read_dir().context_with(|| {
-            format!(r#"Failed to inspect directory "{}""#, path.display())
-        })?;
+        let entries = fs_err::read_dir(path)?;
         for entry in entries {
-            let entry = entry.context_with(|| {
-                format!(
-                    r#"Failed to inspect an entry in directory "{}""#,
-                    path.display()
-                )
-            })?;
+            let entry = entry?;
             let entry_path = entry.path();
             if old_symlinks.iter().any(|old_symlink| {
                 old_symlink.dst.as_ref() == entry_path.as_path()
@@ -695,9 +662,7 @@ impl Step {
                 continue;
             }
 
-            let file_type = entry.file_type().context_with(|| {
-                format!(r#"Failed to inspect "{}""#, entry_path.display())
-            })?;
+            let file_type = entry.file_type()?;
             if file_type.is_dir()
                 && Self::directory_will_be_pruned(
                     &entry_path,
@@ -715,12 +680,7 @@ impl Step {
     #[tracing::instrument]
     fn create_parent_dirs(path: &Path) -> Result<()> {
         debug!("attempt to create parent dirs");
-        std::fs::create_dir_all(path).context_with(|| {
-            format!(
-                r#"Failed to create parent directories of "{}""#,
-                path.display()
-            )
-        })?;
+        fs_err::create_dir_all(path)?;
         Ok(())
     }
 
@@ -740,7 +700,7 @@ impl Step {
             bail!(r#"dst "{}" has no parent"#, dst.display());
         };
         for ancestor in parent.ancestors() {
-            match ancestor.symlink_metadata() {
+            match fs_err::symlink_metadata(ancestor) {
                 Ok(md) if md.is_dir() || md.is_symlink() => return Ok(()),
                 Ok(_) => bail!(
                     r#"Path component "{}" exists but is not a directory, \
@@ -748,17 +708,8 @@ impl Step {
                     ancestor.display(),
                     dst.display(),
                 ),
-                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                    // Do nothing, skip
-                }
-                Err(err) => {
-                    return Err(report!(err)
-                        .context(format!(
-                            r#"Failed to stat ancestor "{}""#,
-                            ancestor.display()
-                        ))
-                        .into());
-                }
+                Err(err) if err.kind() == ErrorKind::NotFound => {}
+                Err(err) => return Err(err.into()),
             }
         }
         bail!(r#"No existing ancestor found for dst "{}""#, dst.display());
@@ -777,43 +728,20 @@ impl Step {
         trace!(?path);
         for ancestor in path.ancestors() {
             trace!(?ancestor, "parent's ancestor");
-            let metadata = match ancestor.symlink_metadata() {
+            let metadata = match fs_err::symlink_metadata(ancestor) {
                 Ok(metadata) => metadata,
-                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                    continue;
-                }
-                Err(err) => {
-                    return Err(report!(err)
-                        .context(format!(
-                            r#"Failed to read ancestor metadata for "{}""#,
-                            ancestor.display()
-                        ))
-                        .into());
-                }
+                Err(err) if err.kind() == ErrorKind::NotFound => continue,
+                Err(err) => return Err(err.into()),
             };
             let is_empty_dir = metadata.is_dir()
-                && ancestor
-                    .read_dir()
-                    .context_with(|| {
-                        format!(
-                            r#"Failed to read ancestor directory "{}""#,
-                            ancestor.display()
-                        )
-                    })?
-                    .next()
-                    .is_none();
+                && fs_err::read_dir(ancestor)?.next().is_none();
             if !is_empty_dir {
                 debug!("not empty, skip remaining ancestors");
                 return Ok(());
             }
 
             debug!("ancestor dir is empty, remove it");
-            std::fs::remove_dir(ancestor).context_with(|| {
-                format!(
-                    r#"Failed to remove empty ancestor directory "{}""#,
-                    ancestor.display()
-                )
-            })?;
+            fs_err::remove_dir(ancestor)?;
         }
         Ok(())
     }
@@ -836,10 +764,10 @@ impl DstFact {
     #[tracing::instrument(name = "dst_fact_check")]
     pub fn check(src: &Path, dst: &Path) -> Result<Self> {
         debug!("check potential collision");
-        match dst.symlink_metadata() {
+        match fs_err::symlink_metadata(dst) {
             Ok(metadata) if metadata.is_symlink() => {
                 debug!("dst is a symlink, do further checks");
-                if dst.read_link()? == src {
+                if fs_err::read_link(dst)? == src {
                     debug!("dst symlink is ours");
                     Ok(Self::SymlinkToSrc)
                 } else {
@@ -851,7 +779,7 @@ impl DstFact {
                 debug!("dst is not a symlink, it can't be ours");
                 Ok(Self::Exist)
             }
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            Err(err) if err.kind() == ErrorKind::NotFound => {
                 debug!("dst is clear from collision");
                 Ok(Self::NotExist)
             }

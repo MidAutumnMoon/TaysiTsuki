@@ -82,6 +82,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "autocfg"
+version = "1.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
+
+[[package]]
 name = "base64"
 version = "0.23.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -363,6 +369,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f35b0b9b788e7109a8eb0607f5c8a13495edee3ef8e246f60f0664a7cd25b277"
 
 [[package]]
+name = "fs-err"
+version = "3.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b5c95b673b8f6f7235229ae11c5642d81b04c2e64c1e2fb417bc0cf73ca45f29"
+dependencies = [
+ "autocfg",
+]
+
+[[package]]
 name = "getrandom"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -538,6 +553,7 @@ version = "0.1.0"
 dependencies = [
  "assert_fs",
  "bpaf",
+ "fs-err",
  "ino_tracing",
  "itertools",
  "rand",
@@ -554,6 +570,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "fs-err",
  "ino_color",
  "ino_iter",
  "itertools",
@@ -587,6 +604,7 @@ name = "mimic-cloud-init"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "fs-err",
  "serde",
  "serde_yaml_ng",
  "tap",
@@ -664,6 +682,7 @@ dependencies = [
  "anyhow",
  "base64",
  "clap",
+ "fs-err",
  "ino_tracing",
  "rayon",
  "serde",
@@ -724,6 +743,7 @@ dependencies = [
  "anyhow",
  "clap",
  "clap_complete",
+ "fs-err",
  "ino_tracing",
  "regex",
  "rustix",

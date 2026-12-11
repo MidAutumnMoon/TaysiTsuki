@@ -3,8 +3,8 @@
 //! Only a fully successful run atomically supersedes the state file, so an
 //! interrupted run retries against the previous generation and converges.
 
+use fs_err::File;
 use std::fs::DirBuilder;
-use std::fs::File;
 use std::io::ErrorKind;
 use std::io::Write as _;
 use std::os::unix::fs::DirBuilderExt as _;
@@ -28,7 +28,7 @@ use crate::blueprint::Symlink;
 /// file is a hard error so damaged state never orphans managed symlinks.
 #[tracing::instrument]
 pub fn load_old(path: &Path) -> Result<Vec<Symlink>> {
-    match path.symlink_metadata() {
+    match fs_err::symlink_metadata(path) {
         Ok(metadata) => {
             if !metadata.is_file() {
                 bail!(
@@ -41,19 +41,10 @@ pub fn load_old(path: &Path) -> Result<Vec<Symlink>> {
             debug!("state file absent, first run");
             return Ok(Vec::new());
         }
-        Err(err) => {
-            return Err(report!(err)
-                .context(format!(
-                    r#"Failed to inspect the state file "{}""#,
-                    path.display()
-                ))
-                .into());
-        }
+        Err(err) => return Err(err.into()),
     }
 
-    let raw = std::fs::read_to_string(path).context_with(|| {
-        format!(r#"Failed to read the state file "{}""#, path.display())
-    })?;
+    let raw = fs_err::read_to_string(path)?;
 
     let blueprint = Blueprint::from_str(&raw)
         .context_with(|| {
@@ -124,15 +115,11 @@ impl PendingState {
 
         if let Err(err) = Self::install(&tmp_path, &path, &content) {
             debug!("state installation failed, remove the temporary file");
-            if let Err(cleanup_err) = std::fs::remove_file(&tmp_path)
+            if let Err(cleanup_err) = fs_err::remove_file(&tmp_path)
                 && cleanup_err.kind() != ErrorKind::NotFound
             {
                 return Err(report!(cleanup_err)
-                    .context(format!(
-                        r#"Failed to remove the intermediate state file \
-                            "{}", filesystem might be cooked"#,
-                        tmp_path.display(),
-                    ))
+                    .context("filesystem might be cooked")
                     .into());
             }
             return Err(err);
@@ -142,30 +129,10 @@ impl PendingState {
     }
 
     fn install(tmp_path: &Path, path: &Path, content: &str) -> Result<()> {
-        let mut file = File::create(tmp_path).context_with(|| {
-            format!(
-                r#"Failed to create the temporary state file "{}""#,
-                tmp_path.display()
-            )
-        })?;
-        file.write_all(content.as_bytes()).context_with(|| {
-            format!(
-                r#"Failed to write the temporary state file "{}""#,
-                tmp_path.display()
-            )
-        })?;
-        file.sync_all().context_with(|| {
-            format!(
-                r#"Failed to sync the temporary state file "{}""#,
-                tmp_path.display()
-            )
-        })?;
-        std::fs::rename(tmp_path, path).context_with(|| {
-            format!(
-                r#"Failed to install the state file "{}""#,
-                path.display()
-            )
-        })?;
+        let mut file = File::create(tmp_path)?;
+        file.write_all(content.as_bytes())?;
+        file.sync_all()?;
+        fs_err::rename(tmp_path, path)?;
         Ok(())
     }
 }

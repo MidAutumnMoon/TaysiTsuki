@@ -1,11 +1,10 @@
+use fs_err::File;
 use std::fmt;
-use std::fs::File;
 use std::io;
 use std::io::Write;
 use std::path::Path;
 use std::str::FromStr;
 
-use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
@@ -36,13 +35,9 @@ impl Checksum {
             }
         }
 
-        let mut file = File::open(path).with_context(|| {
-            format!("Failed to open {}", path.display())
-        })?;
+        let mut file = File::open(path)?;
         let mut writer = HashWriter(Sha256::new());
-        io::copy(&mut file, &mut writer).with_context(|| {
-            format!("Failed to read {}", path.display())
-        })?;
+        io::copy(&mut file, &mut writer)?;
         Ok(Self(writer.0.finalize().into()))
     }
 

@@ -6,7 +6,6 @@
 use std::path::Path;
 use std::path::PathBuf;
 
-use anyhow::Context as _;
 use anyhow::Result;
 use tracing::debug;
 use tracing::warn;
@@ -54,8 +53,7 @@ pub fn discover(user: &str, home: &Path) -> Result<Vec<AppProfile>> {
 /// Minimal INI parser sufficient for profiles.ini.
 /// Returns resolved (absolute) profile paths.
 fn parse_profiles_ini(ini: &Path, base: &Path) -> Result<Vec<PathBuf>> {
-    let content = std::fs::read_to_string(ini)
-        .with_context(|| format!("reading {}", ini.display()))?;
+    let content = fs_err::read_to_string(ini)?;
     let mut paths = Vec::new();
     let mut current_is_relative: Option<bool> = None;
     let mut current_path: Option<String> = None;

@@ -25,8 +25,7 @@ pub fn discover(user: &str, home: &Path) -> Result<Vec<AppProfile>> {
         return Ok(Vec::new());
     }
     debug!(path = %local_state.display(), "parsing chromium local_state");
-    let raw = std::fs::read_to_string(&local_state)
-        .with_context(|| format!("reading {}", local_state.display()))?;
+    let raw = fs_err::read_to_string(&local_state)?;
     let parsed: LocalState = serde_json::from_str(&raw)
         .with_context(|| format!("parsing {}", local_state.display()))
         .inspect_err(|error| warn!(error = %error, path = %local_state.display(), "local_state parse failed"))

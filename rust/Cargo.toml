@@ -13,6 +13,7 @@ rust-version = "1.99.0"
 [workspace.dependencies]
 anyhow = "1.0.100"
 eros = { version = "0", default-features = false, features = ["context", "location"] }
+fs-err = "3.3.2"
 niri-ipc = "=26.4.0"
 
 [profile.release]

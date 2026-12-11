@@ -1,7 +1,6 @@
+use fs_err::File;
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
-use std::fs;
-use std::fs::File;
 use std::io;
 use std::io::Read;
 use std::io::Write as _;
@@ -163,9 +162,7 @@ fn generate_config(input: &Path, output: &Path) -> Result<()> {
             .context("Failed to read kernel config from standard input")?;
         raw
     } else {
-        fs::read(input).with_context(|| {
-            format!("Failed to read {}", input.display())
-        })?
+        fs_err::read(input)?
     };
     let config = parse_kernel_config(&raw)?;
     let rendered = render_json(&config)?;
@@ -176,9 +173,7 @@ fn generate_config(input: &Path, output: &Path) -> Result<()> {
         )?;
         "stdout".to_owned()
     } else {
-        fs::write(output, rendered).with_context(|| {
-            format!("Failed to write {}", output.display())
-        })?;
+        fs_err::write(output, rendered)?;
         output.display().to_string()
     };
 

@@ -9,6 +9,7 @@ rust-version.workspace = true
 
 [dependencies]
 bpaf = { version = "0.9.29", features = ["dull-color", "autocomplete"] }
+fs-err.workspace = true
 ino_tracing = "1.0.0"
 itertools = "0.15.0"
 rand = "0.10.4"

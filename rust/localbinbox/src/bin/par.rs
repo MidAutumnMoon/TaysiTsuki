@@ -1,7 +1,6 @@
 use std::env;
 use std::env::current_dir;
 use std::ffi::OsStr;
-use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -150,14 +149,10 @@ fn create_par2_volume(src: &SrcFile) -> Result<()> {
     // suffix tracks the source size) would make the scan below find
     // two. Everything removed is regenerable from the source.
     if index.exists() {
-        fs::remove_file(&index).with_context(|| {
-            format!("Failed to remove old {index_name}")
-        })?;
+        fs_err::remove_file(&index)?;
     }
     for stale in volume_files(parent, name)? {
-        fs::remove_file(&stale).with_context(|| {
-            format!("Failed to remove stale {}", stale.display())
-        })?;
+        fs_err::remove_file(&stale)?;
     }
 
     runner(
@@ -180,8 +175,7 @@ fn create_par2_volume(src: &SrcFile) -> Result<()> {
         [_, ..] => bail!("[BUG] Expected exactly one par2 volume"),
         [] => bail!("[BUG] No par2 volume found"),
     };
-    fs::rename(volume, &index)
-        .with_context(|| format!("Failed to rename volume for {name}"))?;
+    fs_err::rename(volume, &index)?;
 
     // Verify while the source still exists: a failure now is
     // recoverable by rerunning — once the source is gone, a bad

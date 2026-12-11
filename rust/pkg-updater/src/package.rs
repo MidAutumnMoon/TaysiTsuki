@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::AtomicBool;
@@ -178,8 +177,7 @@ fn update_one_package(
         );
     }
 
-    let message = fs::read_to_string(commit_message_file.path())
-        .context("Failed to read commit message from file")?;
+    let message = fs_err::read_to_string(commit_message_file.path())?;
     // Add Markdown heading so that it looks nicer in pull request.
     Ok((!message.trim().is_empty()).then(|| format!("## {message}")))
 }

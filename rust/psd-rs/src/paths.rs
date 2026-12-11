@@ -11,7 +11,6 @@
 //! beside `BACK_OVFS` and atomically exchanged only after completion.
 
 use std::fmt;
-use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 use std::path::PathBuf;
@@ -144,13 +143,11 @@ impl ProfilePaths {
         &self,
         mount_state: MountState,
     ) -> Result<SessionState> {
-        let metadata = match fs::symlink_metadata(&self.dir) {
+        let metadata = match fs_err::symlink_metadata(&self.dir) {
             Ok(metadata) => Some(metadata),
             Err(error) if error.kind() == ErrorKind::NotFound => None,
             Err(error) => {
-                return Err(error).with_context(|| {
-                    format!("inspect {}", self.dir.display())
-                });
+                return Err(error.into());
             }
         };
 
@@ -165,9 +162,7 @@ impl ProfilePaths {
         };
 
         if metadata.file_type().is_symlink() {
-            let target = fs::read_link(&self.dir).with_context(|| {
-                format!("read symlink {}", self.dir.display())
-            })?;
+            let target = fs_err::read_link(&self.dir)?;
             if target != self.tmp {
                 bail!(
                     "{} points to {}, not psd's expected {}; refusing to \

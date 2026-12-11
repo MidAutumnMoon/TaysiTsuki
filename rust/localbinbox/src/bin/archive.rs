@@ -1,5 +1,5 @@
+use fs_err::remove_dir_all;
 use std::env::current_dir;
-use std::fs::remove_dir_all;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -122,9 +122,7 @@ fn main() -> Result<()> {
     if !keep_source {
         for dir in &dirs_to_archive {
             ceprintln!(Yellow, "Deleting source dir {}", dir.display());
-            remove_dir_all(dir).with_context(|| {
-                format!("Failed to remove source dir {}", dir.display())
-            })?;
+            remove_dir_all(dir)?;
         }
     }
 

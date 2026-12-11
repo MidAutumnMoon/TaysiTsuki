@@ -1,5 +1,4 @@
 use std::env;
-use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -81,8 +80,7 @@ fn read_json<T>(path: &Path) -> Result<T>
 where
     T: DeserializeOwned,
 {
-    let raw = fs::read(path)
-        .with_context(|| format!("Failed to read {}", path.display()))?;
+    let raw = fs_err::read(path)?;
     serde_json::from_slice(&raw)
         .with_context(|| format!("Failed to parse {}", path.display()))
 }
@@ -102,11 +100,12 @@ where
     T: Serialize,
 {
     let content = render_json(value)?;
-    if fs::read(path).is_ok_and(|current| current == content.as_bytes()) {
+    if fs_err::read(path)
+        .is_ok_and(|current| current == content.as_bytes())
+    {
         return Ok(false);
     }
-    fs::write(path, content)
-        .with_context(|| format!("Failed to write {}", path.display()))?;
+    fs_err::write(path, content)?;
     Ok(true)
 }
 

@@ -4,7 +4,6 @@
 //! fsynced tree carrying an internal versioned marker may replace the current
 //! mirror. Interrupted transfers never mutate the last committed mirror.
 
-use std::fs;
 use std::io::ErrorKind;
 use std::io::Write as _;
 use std::path::Path;
@@ -73,9 +72,8 @@ fn cleanup_failed_build(
 
 fn prepare_staging(paths: &ProfilePaths) -> Result<()> {
     discard_staging(paths)?;
-    fs::create_dir_all(&paths.back_ovfs_stage).with_context(|| {
-        format!("mkdir {}", paths.back_ovfs_stage.display())
-    })
+    fs_err::create_dir_all(&paths.back_ovfs_stage)?;
+    Ok(())
 }
 
 /// Transfer into an empty sibling. `--link-dest` reuses unchanged files
@@ -144,14 +142,7 @@ fn commit_staging(paths: &ProfilePaths) -> Result<()> {
             )
         })?;
     } else {
-        fs::rename(&paths.back_ovfs_stage, &paths.back_ovfs)
-            .with_context(|| {
-                format!(
-                    "commit {} -> {}",
-                    paths.back_ovfs_stage.display(),
-                    paths.back_ovfs.display()
-                )
-            })?;
+        fs_err::rename(&paths.back_ovfs_stage, &paths.back_ovfs)?;
     }
     fsync_parent(&paths.back_ovfs)?;
 
@@ -178,17 +169,16 @@ fn commit_staging(paths: &ProfilePaths) -> Result<()> {
 }
 
 fn write_internal_marker(directory: &Path) -> Result<()> {
+    use fs_err::OpenOptions;
+
     let marker = marker_path(directory);
     remove_marker(directory)?;
-    let mut file = fs::OpenOptions::new()
+    let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
-        .open(&marker)
-        .with_context(|| format!("create {}", marker.display()))?;
-    file.write_all(b"psd-rs checkpoint format 1\n")
-        .with_context(|| format!("write {}", marker.display()))?;
-    file.sync_all()
-        .with_context(|| format!("fsync {}", marker.display()))?;
+        .open(&marker)?;
+    file.write_all(b"psd-rs checkpoint format 1\n")?;
+    file.sync_all()?;
     Ok(())
 }
 
@@ -223,15 +213,14 @@ fn managed_file_modified(
     path: &Path,
     description: &str,
 ) -> Result<Option<SystemTime>> {
-    match fs::symlink_metadata(path) {
+    match fs_err::symlink_metadata(path) {
         Ok(metadata) if metadata.is_file() => metadata
             .modified()
             .map(Some)
             .with_context(|| format!("read mtime for {}", path.display())),
         Ok(_) => bail!("{} is not psd's {description}", path.display()),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error)
-            .with_context(|| format!("inspect {}", path.display())),
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -255,36 +244,35 @@ pub fn discard_staging(paths: &ProfilePaths) -> Result<()> {
 }
 
 fn remove_managed_directory(path: &Path) -> Result<()> {
-    match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.is_dir() => fs::remove_dir_all(path)
-            .with_context(|| format!("remove {}", path.display())),
+    match fs_err::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_dir() => {
+            Ok(fs_err::remove_dir_all(path)?)
+        }
         Ok(_) => {
             bail!("{} is not psd's staging directory", path.display())
         }
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error)
-            .with_context(|| format!("inspect {}", path.display())),
+        Err(error) => Err(error.into()),
     }
 }
 
 fn remove_managed_file(path: &Path, description: &str) -> Result<()> {
-    match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.is_file() => fs::remove_file(path)
-            .with_context(|| format!("remove {}", path.display())),
+    match fs_err::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_file() => {
+            Ok(fs_err::remove_file(path)?)
+        }
         Ok(_) => bail!("{} is not psd's {description}", path.display()),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error)
-            .with_context(|| format!("inspect {}", path.display())),
+        Err(error) => Err(error.into()),
     }
 }
 
 fn plain_directory_exists(path: &Path) -> Result<bool> {
-    match fs::symlink_metadata(path) {
+    match fs_err::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() => Ok(true),
         Ok(_) => bail!("{} is not a plain directory", path.display()),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(error)
-            .with_context(|| format!("inspect {}", path.display())),
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -296,8 +284,9 @@ fn fsync_parent(path: &Path) -> Result<()> {
 }
 
 fn fsync_dir(path: &Path) -> Result<()> {
-    let file = fs::File::open(path)
-        .with_context(|| format!("open {}", path.display()))?;
+    use fs_err::File;
+
+    let file = File::open(path)?;
     match file.sync_all() {
         Ok(()) => Ok(()),
         // Some filesystems reject fsync on directories.
@@ -308,9 +297,7 @@ fn fsync_dir(path: &Path) -> Result<()> {
             );
             Ok(())
         }
-        Err(error) => {
-            Err(error).with_context(|| format!("fsync {}", path.display()))
-        }
+        Err(error) => Err(error.into()),
     }
 }
 

@@ -1,5 +1,5 @@
+use fs_err::create_dir_all;
 use std::collections::BTreeMap;
-use std::fs::create_dir_all;
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
@@ -109,12 +109,7 @@ pub fn render_network_config(conf_str: &str) -> AnyResult<()> {
 
         for (name, content) in networkd_configs {
             let full_path = &SYSTEMD_NETWORK_DIR.join(name);
-            std::fs::write(full_path, content).with_context(|| {
-                format!(
-                    "Failed to write networkd config {}",
-                    full_path.display()
-                )
-            })?;
+            fs_err::write(full_path, content)?;
         }
     }
 

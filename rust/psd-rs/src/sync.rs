@@ -22,11 +22,12 @@
 //!
 //! TODO: track dirty upperdirs so clean profiles skip checkpoint scans.
 
+use fs_err::File;
+use fs_err::os::unix::fs::symlink;
+use fs_err::remove_dir_all;
 use std::env;
-use std::fs;
-use std::fs::remove_dir_all;
+use std::fs::Metadata;
 use std::io::ErrorKind;
-use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -76,21 +77,17 @@ impl State {
     }
 
     /// Serialize every mutating command for this user session.
-    pub fn acquire_lock(&self) -> Result<fs::File> {
-        fs::create_dir_all(&self.volatile_root).with_context(|| {
-            format!("mkdir {}", self.volatile_root.display())
-        })?;
+    pub fn acquire_lock(&self) -> Result<File> {
+        use fs_err::OpenOptions;
+
+        fs_err::create_dir_all(&self.volatile_root)?;
         let lock_path = self.volatile_root.join(".lock");
-        let lock = fs::OpenOptions::new()
+        let lock = OpenOptions::new()
             .create(true)
             .write(true)
             .truncate(false)
-            .open(&lock_path)
-            .with_context(|| {
-                format!("open lock {}", lock_path.display())
-            })?;
-        lock.lock()
-            .with_context(|| format!("lock {}", lock_path.display()))?;
+            .open(&lock_path)?;
+        lock.lock()?;
         Ok(lock)
     }
 
@@ -177,9 +174,7 @@ pub fn startup(state: &State, profile: &AppProfile) -> Result<()> {
     // Tmpfs dirs inherit DIR's mode.
     for directory in [&paths.tmp, &paths.upper, &paths.work] {
         if !directory.exists() {
-            fs::create_dir_all(directory).with_context(|| {
-                format!("mkdir {}", directory.display())
-            })?;
+            fs_err::create_dir_all(directory)?;
             copy_mode(&paths.dir, directory)?;
         }
     }
@@ -198,22 +193,10 @@ pub fn startup(state: &State, profile: &AppProfile) -> Result<()> {
             aside = %aside.display(),
             "stale BACKUP exists; moving aside (prior startup failed?)"
         );
-        fs::rename(&paths.backup, &aside).with_context(|| {
-            format!(
-                "rename stale backup {} -> {}",
-                paths.backup.display(),
-                aside.display()
-            )
-        })?;
+        fs_err::rename(&paths.backup, &aside)?;
     }
     // DIR becomes the frozen lowerdir (atomic same-dir rename).
-    fs::rename(&paths.dir, &paths.backup).with_context(|| {
-        format!(
-            "rename {} -> {}",
-            paths.dir.display(),
-            paths.backup.display()
-        )
-    })?;
+    fs_err::rename(&paths.dir, &paths.backup)?;
 
     if let Err(error) = overlay::mount(
         &paths.backup,
@@ -225,16 +208,8 @@ pub fn startup(state: &State, profile: &AppProfile) -> Result<()> {
     }
 
     // The app sees the overlay through this symlink.
-    if let Err(error) =
-        symlink(&paths.tmp, &paths.dir).with_context(|| {
-            format!(
-                "symlink {} -> {}",
-                paths.dir.display(),
-                paths.tmp.display()
-            )
-        })
-    {
-        return Err(rollback_failed_startup(&paths, error));
+    if let Err(error) = symlink(&paths.tmp, &paths.dir) {
+        return Err(rollback_failed_startup(&paths, error.into()));
     }
 
     info!(app = %profile.kind.as_ref(), dir = %paths.dir.display(), "startup ok");
@@ -264,12 +239,10 @@ fn rollback_startup(paths: &ProfilePaths) -> Result<()> {
 }
 
 fn rollback_detached_startup(paths: &ProfilePaths) -> Result<()> {
-    match fs::symlink_metadata(&paths.dir) {
+    match fs_err::symlink_metadata(&paths.dir) {
         Err(error) if error.kind() == ErrorKind::NotFound => {}
         Err(error) => {
-            return Err(error).with_context(|| {
-                format!("inspect {}", paths.dir.display())
-            });
+            return Err(error.into());
         }
         Ok(_) => {
             bail!(
@@ -279,22 +252,14 @@ fn rollback_detached_startup(paths: &ProfilePaths) -> Result<()> {
             );
         }
     }
-    fs::rename(&paths.backup, &paths.dir).with_context(|| {
-        format!(
-            "restore {} -> {}",
-            paths.backup.display(),
-            paths.dir.display()
-        )
-    })?;
+    fs_err::rename(&paths.backup, &paths.dir)?;
 
     for directory in [&paths.tmp, &paths.upper, &paths.work] {
         match remove_dir_all(directory) {
             Ok(()) => {}
             Err(error) if error.kind() == ErrorKind::NotFound => {}
             Err(error) => {
-                return Err(error).with_context(|| {
-                    format!("remove {}", directory.display())
-                });
+                return Err(error.into());
             }
         }
     }
@@ -361,7 +326,7 @@ pub fn unsync(
     // Migration: old versions left a `.flagged` marker in the overlay;
     // don't let it reach the real profile.
     let flagged = paths.dir.join(".flagged");
-    if let Err(error) = fs::remove_file(&flagged)
+    if let Err(error) = fs_err::remove_file(&flagged)
         && error.kind() != ErrorKind::NotFound
     {
         warn!(
@@ -416,8 +381,7 @@ pub fn unsync(
 }
 
 fn promote_unmounted_checkpoint(paths: &ProfilePaths) -> Result<()> {
-    fs::remove_file(&paths.dir)
-        .with_context(|| format!("unlink {}", paths.dir.display()))?;
+    fs_err::remove_file(&paths.dir)?;
     // Best-effort: durable state is in BACK_OVFS, and tmpfs dies on reboot.
     for directory in [&paths.tmp, &paths.upper, &paths.work] {
         if let Err(error) = remove_dir_all(directory) {
@@ -430,13 +394,7 @@ fn promote_unmounted_checkpoint(paths: &ProfilePaths) -> Result<()> {
     }
 
     // The mirror replaces DIR wholesale -- atomic, no merge pass.
-    fs::rename(&paths.back_ovfs, &paths.dir).with_context(|| {
-        format!(
-            "rename {} -> {}",
-            paths.back_ovfs.display(),
-            paths.dir.display()
-        )
-    })?;
+    fs_err::rename(&paths.back_ovfs, &paths.dir)?;
     fsync_parent(&paths.dir)?;
     if let Err(error) = checkpoint::remove_marker(&paths.dir) {
         warn!(
@@ -462,11 +420,11 @@ fn promote_unmounted_checkpoint(paths: &ProfilePaths) -> Result<()> {
     // Superseded. Removal failure is non-fatal: the next startup rotates a
     // stale BACKUP aside.
     if paths.backup.exists()
-        && let Err(error) = fs::remove_dir_all(&paths.backup)
+        && let Err(error) = fs_err::remove_dir_all(&paths.backup)
     {
         warn!(
             dir = %paths.backup.display(),
-            error = ?error,
+            error = %format_args!("{error:#}"),
             "failed to remove superseded backup"
         );
     }
@@ -475,13 +433,10 @@ fn promote_unmounted_checkpoint(paths: &ProfilePaths) -> Result<()> {
 
 /// Copy permission bits from `src` to `dst`.
 fn copy_mode(src: &Path, dst: &Path) -> Result<()> {
+    use std::fs::Permissions;
     use std::os::unix::fs::PermissionsExt as _;
-    let mode = fs::metadata(src)
-        .with_context(|| format!("stat {}", src.display()))?
-        .permissions()
-        .mode();
-    fs::set_permissions(dst, fs::Permissions::from_mode(mode))
-        .with_context(|| format!("chmod {}", dst.display()))?;
+    let mode = fs_err::metadata(src)?.permissions().mode();
+    fs_err::set_permissions(dst, Permissions::from_mode(mode))?;
     Ok(())
 }
 
@@ -510,18 +465,16 @@ fn next_stale_backup(backup: &Path) -> Result<PathBuf> {
     )
 }
 
-fn metadata_if_exists(path: &Path) -> Result<Option<fs::Metadata>> {
-    match fs::symlink_metadata(path) {
+fn metadata_if_exists(path: &Path) -> Result<Option<Metadata>> {
+    match fs_err::symlink_metadata(path) {
         Ok(metadata) => Ok(Some(metadata)),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error)
-            .with_context(|| format!("inspect {}", path.display())),
+        Err(error) => Err(error.into()),
     }
 }
 
 fn fsync_dir(dir_path: &Path) -> Result<()> {
-    let file = fs::File::open(dir_path)
-        .with_context(|| format!("open {}", dir_path.display()))?;
+    let file = File::open(dir_path)?;
     match file.sync_all() {
         Ok(()) => Ok(()),
         // Some filesystems reject fsync on directories.
@@ -532,8 +485,7 @@ fn fsync_dir(dir_path: &Path) -> Result<()> {
             );
             Ok(())
         }
-        Err(error) => Err(error)
-            .with_context(|| format!("fsync {}", dir_path.display())),
+        Err(error) => Err(error.into()),
     }
 }
 

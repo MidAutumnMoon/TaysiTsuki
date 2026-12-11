@@ -1,10 +1,9 @@
-use std::fs::read_to_string;
+use fs_err::read_to_string;
 use std::path::Path;
 use std::process::Command;
 
 use anyhow::Context as _;
 use anyhow::Result as AnyResult;
-use tap::Pipe as _;
 use tempfile::TempDir;
 
 pub struct MountAndRead {
@@ -28,9 +27,7 @@ impl MountAndRead {
 
     pub fn read_file(&self, path: &str) -> AnyResult<String> {
         let full_path = self.mountpoint.path().join(path);
-        read_to_string(&full_path)
-            .context("Failed to read file")?
-            .pipe(Ok)
+        Ok(read_to_string(&full_path)?)
     }
 }
 
