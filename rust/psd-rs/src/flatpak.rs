@@ -51,9 +51,7 @@ fn parse_has_filesystem(show_output: &str, path: &str) -> bool {
     show_output
         .lines()
         .filter_map(|line| line.trim().strip_prefix("filesystems="))
-        .any(|value| {
-            value.split(';').any(|token| token.trim() == path)
-        })
+        .any(|value| value.split(';').any(|token| token.trim() == path))
 }
 
 #[cfg(test)]

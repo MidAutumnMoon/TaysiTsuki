@@ -108,7 +108,6 @@ fn child_has_pty_stdin(pid: i32) -> bool {
     stdin.parent() == Some(Path::new("/dev/pts"))
         && stdin.file_name().is_some_and(|name| {
             let bytes = name.as_bytes();
-            !bytes.is_empty()
-                && bytes.iter().all(u8::is_ascii_digit)
+            !bytes.is_empty() && bytes.iter().all(u8::is_ascii_digit)
         })
 }

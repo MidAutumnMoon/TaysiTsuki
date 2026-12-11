@@ -79,14 +79,17 @@ fn parse_profiles_ini(ini: &Path, base: &Path) -> Result<Vec<PathBuf>> {
             match key.to_ascii_lowercase().as_str() {
                 "path" => current_path = Some(value.to_owned()),
                 "isrelative" => {
-                    current_is_relative =
-                        Some(value == "1" || value.eq_ignore_ascii_case("true"));
+                    current_is_relative = Some(
+                        value == "1" || value.eq_ignore_ascii_case("true"),
+                    );
                 }
                 _ => {}
             }
         }
     }
-    if let (Some(path), Some(is_relative)) = (current_path, current_is_relative) {
+    if let (Some(path), Some(is_relative)) =
+        (current_path, current_is_relative)
+    {
         paths.push(resolve_profile_path(&path, is_relative, base));
     }
     Ok(paths)

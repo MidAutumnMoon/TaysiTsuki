@@ -218,9 +218,7 @@ fn pick_recovery_target(paths: &ProfilePaths) -> Result<Option<&Path>> {
         (None, Some(_)) => Some(&paths.back_ovfs),
         // Legacy mirrors had no commit marker. Ties go to the periodic
         // mirror, which was never intentionally older than the lowerdir.
-        (Some(backup_at), Some(mirror_at))
-            if mirror_at >= backup_at =>
-        {
+        (Some(backup_at), Some(mirror_at)) if mirror_at >= backup_at => {
             Some(&paths.back_ovfs)
         }
         (Some(_), _) => Some(&paths.backup),

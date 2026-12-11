@@ -65,10 +65,7 @@ pub struct PendingState {
 
 impl PendingState {
     #[tracing::instrument(skip_all)]
-    pub fn new(
-        path: PathBuf,
-        new_blueprint: &Blueprint,
-    ) -> Result<Self> {
+    pub fn new(path: PathBuf, new_blueprint: &Blueprint) -> Result<Self> {
         // Serialize upfront so failures surface before filesystem mutation.
         let content = serde_json::to_string_pretty(new_blueprint)
             .context("Failed to serialize the blueprint for the state")?;

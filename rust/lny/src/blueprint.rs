@@ -28,7 +28,8 @@ impl AbsPath {
         use serde::de::value::Error as DeError;
         use serde::de::value::StrDeserializer;
 
-        let deserializer: StrDeserializer<DeError> = input.into_deserializer();
+        let deserializer: StrDeserializer<DeError> =
+            input.into_deserializer();
         Ok(Self::deserialize(deserializer)?)
     }
 }
@@ -48,7 +49,9 @@ impl AsRef<Path> for AbsPath {
 }
 
 impl<'de> Deserialize<'de> for AbsPath {
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    fn deserialize<D>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
@@ -135,7 +138,11 @@ impl TryFrom<UnvalidatedBlueprint> for Blueprint {
                 right.dst.display()
             );
         }
-        if !raw.symlinks.iter().all(|symlink| symlink.src != symlink.dst) {
+        if !raw
+            .symlinks
+            .iter()
+            .all(|symlink| symlink.src != symlink.dst)
+        {
             bail!(
                 "Some symlinks have identical src and dst, \
                 which would produce a self-referential symlink"
