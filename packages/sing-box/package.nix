@@ -9,14 +9,14 @@
 stdenv.mkDerivation (drvSelf: {
 
     pname = "sing-box";
-    version = "1.14.8";
+    version = "1.14.9";
 
     src = tsuki.fetchGitHubRelease {
         owner = "SagerNet";
         repo = "sing-box";
         tag = "v${drvSelf.version}";
         file = "sing-box-${drvSelf.version}-linux-amd64-musl.tar.gz";
-        hash = "sha256-t9fQKoqR4Bc5iKzzRUVOmC/u252XoX6S7KeH8XIH2+4=";
+        hash = "sha256-wvtCTc3qh+DhffYN/IfUK+0+cpyLXvAdM0PCasNQn3E=";
     };
 
     nativeBuildInputs = [

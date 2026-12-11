@@ -7,16 +7,16 @@
 buildGoModule rec {
 
     pname = "magpie";
-    version = "0.1.6010";
+    version = "0.1.6224";
 
     src = fetchFromGitHub {
         owner = "yetone";
         repo = "magpie";
         tag = "v${version}";
-        hash = "sha256-BoXFak/Lw68jik9EiCfCcbGkcoVuyU8sp8yOcHPqC1E=";
+        hash = "sha256-e5+Z3nrDMIgW2yjvhUwS++FQWCPehoqpe1b6fZCvr4U=";
     };
 
-    vendorHash = "sha256-/dV/aFNG+VQNIxI5HNkEe415+OXT0bVUKvpI5kKVETY=";
+    vendorHash = "sha256-ozysoQCKLAnZjuzJe2fCy/tx+ynui5aWGfXVW2Kqev8=";
 
     # Terminal-only build: no Wails, GTK 3 or WebKitGTK 4.1 — what
     # upstream's Dockerfile builds for `magpie serve`.

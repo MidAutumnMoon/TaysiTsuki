@@ -12,14 +12,14 @@
 
 stdenvNoCC.mkDerivation (drvSelf: {
     pname = "omp";
-    version = "19.4.9";
+    version = "19.5.0";
 
     src = tsuki.fetchGitHubRelease {
         owner = "can1357";
         repo = "oh-my-pi";
         tag = "v${drvSelf.version}";
         file = "omp-linux-x64";
-        hash = "sha256-x1Yg5HM/tdScstBpDFB1jCWUvOZObDBgS3rcPpy1wVY=";
+        hash = "sha256-Eh2gnDHlckDvytjQ3hW70PYnS43GYuun43gh0fA0JMk=";
     };
 
     dontUnpack = true;

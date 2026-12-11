@@ -15,16 +15,16 @@ let
     #     into the build sandbox; nixpkgs' browsers are wired in at runtime.
     unwrapped = buildNpmPackage rec {
         pname = "playwright-cli-unwrapped";
-        version = "0.1.25";
+        version = "0.1.26";
 
         src = fetchFromGitHub {
             owner = "microsoft";
             repo = "playwright-cli";
             tag = "v${version}";
-            hash = "sha256-WCtATa/1WKl7XJxvgrbgslKdH0vh4Bf/p6VX3nGC9rQ=";
+            hash = "sha256-QU3fsjBJeyiLiOxK/AukHuSJ+rc6Bd8ww7T2bN+8rLc=";
         };
 
-        npmDepsHash = "sha256-sewzAMYMgoJTIwK/Jlejhlxh3dyozlAzfD2czioCWAo=";
+        npmDepsHash = "sha256-w8pdZyJ3LOghb/ddl1vQs1T3UwaOi4qXKCROsRON2sY=";
 
         dontNpmBuild = true;
 

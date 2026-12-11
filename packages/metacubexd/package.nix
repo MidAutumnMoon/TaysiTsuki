@@ -7,14 +7,14 @@
 stdenvNoCC.mkDerivation ( drvSelf: {
 
     pname = "metacubexd";
-    version = "1.278.1";
+    version = "1.280.1";
 
     src = let
         repo = "https://github.com/MetaCubeX/metacubexd";
         dist = "compressed-dist.tgz";
     in fetchurl {
         url = "${repo}/releases/download/v${drvSelf.version}/${dist}";
-        hash = "sha256-yZtxpb9IiY0U7X/bcYZpOKvmbLS3lQ4Y4xYlV6G0DFM=";
+        hash = "sha256-7kPfjhk4A51lFctsUKZ+i9BDRhjdxEObTqYgCcd/hXs=";
     };
 
     sourceRoot = ".";
