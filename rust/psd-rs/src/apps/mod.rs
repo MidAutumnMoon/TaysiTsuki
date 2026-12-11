@@ -76,8 +76,8 @@ mod tests {
 
     #[test]
     fn fixed_profile_discovers_dangling_managed_path() {
-        use std::fs::create_dir_all;
-        use std::os::unix::fs::symlink;
+        use fs_err::create_dir_all;
+        use fs_err::os::unix::fs::symlink;
 
         let temp = tempfile::tempdir().unwrap();
         let profile = temp.path().join("app/profile");

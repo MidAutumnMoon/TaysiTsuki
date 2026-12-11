@@ -13,7 +13,7 @@ use std::path::Path;
 use tap::Tap as _;
 
 fn lexists(path: &Path) -> bool {
-    path.symlink_metadata().is_ok()
+    fs_err::symlink_metadata(path).is_ok()
 }
 
 const VERSION: usize = 1;
@@ -60,7 +60,7 @@ fn write_blueprint(
 }
 
 fn read_json(path: &Path) -> serde_json::Value {
-    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    serde_json::from_str(&fs_err::read_to_string(path).unwrap()).unwrap()
 }
 
 fn assert_success(output: &std::process::Output) {
@@ -86,7 +86,7 @@ fn run_migration(
 
 #[test]
 fn typical_workload() {
-    use std::os::unix::fs::symlink;
+    use fs_err::os::unix::fs::symlink;
 
     // first run
 
@@ -123,9 +123,9 @@ fn typical_workload() {
         assert!(ret.success());
         assert!(
             sym_dst.is_symlink()
-                && sym_dst.read_link().unwrap() == sym_src.path()
+                && fs_err::read_link(&sym_dst).unwrap() == sym_src.path()
         );
-        assert_eq!(std::fs::read_to_string(norm_file).unwrap(), "f");
+        assert_eq!(fs_err::read_to_string(norm_file).unwrap(), "f");
     }
 
     // normal uses
@@ -221,7 +221,7 @@ fn typical_workload() {
         assert_eq!(read_json(old_bp.path()), read_json(new_bp.path()));
 
         assert_eq!(
-            std::fs::read_to_string(norm_file).unwrap(),
+            fs_err::read_to_string(norm_file).unwrap(),
             norm_file_content
         );
 
@@ -230,23 +230,24 @@ fn typical_workload() {
 
         assert!(
             to_replace_dst.is_symlink()
-                && to_replace_dst.read_link().unwrap()
+                && fs_err::read_link(&to_replace_dst).unwrap()
                     == to_replace_new_src.path()
         );
 
         assert!(
             lexists(new_subdir.path())
-                && new_subdir.symlink_metadata().unwrap().is_dir()
+                && fs_err::symlink_metadata(&new_subdir).unwrap().is_dir()
         );
         assert!(
             to_create_dst.is_symlink()
-                && to_create_dst.read_link().unwrap()
+                && fs_err::read_link(&to_create_dst).unwrap()
                     == to_create_src.path()
         );
 
         assert!(
             nothing_dst.is_symlink()
-                && nothing_dst.read_link().unwrap() == nothing_src.path()
+                && fs_err::read_link(&nothing_dst).unwrap()
+                    == nothing_src.path()
         );
     }
 }
@@ -263,7 +264,7 @@ fn unchanged_declaration_repairs_missing_symlink() {
     let output = run_migration(new_blueprint.path(), state.path());
 
     assert_success(&output);
-    assert_eq!(destination.read_link().unwrap(), source.path());
+    assert_eq!(fs_err::read_link(&destination).unwrap(), source.path());
     assert_eq!(read_json(state.path()), read_json(new_blueprint.path()));
 }
 
@@ -308,7 +309,10 @@ fn collapse_children_into_parent_symlink() {
 
     assert_success(&output);
     assert!(destination_dir.is_symlink());
-    assert_eq!(destination_dir.read_link().unwrap(), source_dir.path());
+    assert_eq!(
+        fs_err::read_link(&destination_dir).unwrap(),
+        source_dir.path()
+    );
     assert_eq!(read_json(state.path()), read_json(new_blueprint.path()));
 }
 
@@ -341,12 +345,18 @@ fn collapse_missing_tree_and_completed_retry() {
 
     let first_run = run_migration(new_blueprint.path(), state.path());
     assert_success(&first_run);
-    assert_eq!(destination_dir.read_link().unwrap(), source_dir.path());
+    assert_eq!(
+        fs_err::read_link(&destination_dir).unwrap(),
+        source_dir.path()
+    );
 
     let retry = run_migration(new_blueprint.path(), state.path());
     assert_success(&retry);
-    assert_eq!(destination_dir.read_link().unwrap(), source_dir.path());
-    assert_eq!(std::fs::read_to_string(source_file).unwrap(), "moonstep");
+    assert_eq!(
+        fs_err::read_link(&destination_dir).unwrap(),
+        source_dir.path()
+    );
+    assert_eq!(fs_err::read_to_string(source_file).unwrap(), "moonstep");
 }
 
 #[test]
@@ -383,9 +393,12 @@ fn collapse_recovers_missing_nested_descendant() {
     let output = run_migration(new_blueprint.path(), state.path());
 
     assert_success(&output);
-    assert_eq!(destination_dir.read_link().unwrap(), source_dir.path());
     assert_eq!(
-        std::fs::read_to_string(missing_destination).unwrap(),
+        fs_err::read_link(&destination_dir).unwrap(),
+        source_dir.path()
+    );
+    assert_eq!(
+        fs_err::read_to_string(missing_destination).unwrap(),
         "content"
     );
 }
@@ -431,21 +444,21 @@ fn expand_parent_symlink_into_child_symlinks() {
     let output = run_migration(new_blueprint.path(), state.path());
 
     assert_success(&output);
-    assert!(destination_dir.symlink_metadata().unwrap().is_dir());
+    assert!(fs_err::symlink_metadata(&destination_dir).unwrap().is_dir());
     assert!(!destination_dir.is_symlink());
     assert_eq!(
-        first_destination.read_link().unwrap(),
+        fs_err::read_link(&first_destination).unwrap(),
         first_source.path()
     );
     assert_eq!(
-        second_destination.read_link().unwrap(),
+        fs_err::read_link(&second_destination).unwrap(),
         second_source.path()
     );
     assert!(!lexists(old_source_dir.child("first").path()));
     assert!(!lexists(old_source_dir.child("second").path()));
 
     // Retry from a partially expanded real directory.
-    std::fs::remove_file(second_destination.path()).unwrap();
+    fs_err::remove_file(second_destination.path()).unwrap();
     let unmanaged = destination_dir
         .child("unmanaged")
         .tap(|it| it.write_str("keep").unwrap());
@@ -453,14 +466,14 @@ fn expand_parent_symlink_into_child_symlinks() {
 
     assert_success(&retry);
     assert_eq!(
-        first_destination.read_link().unwrap(),
+        fs_err::read_link(&first_destination).unwrap(),
         first_source.path()
     );
     assert_eq!(
-        second_destination.read_link().unwrap(),
+        fs_err::read_link(&second_destination).unwrap(),
         second_source.path()
     );
-    assert_eq!(std::fs::read_to_string(unmanaged).unwrap(), "keep");
+    assert_eq!(fs_err::read_to_string(unmanaged).unwrap(), "keep");
 }
 
 #[test]
@@ -486,7 +499,7 @@ fn collapse_refuses_unmanaged_directory_entries_before_mutating() {
         "state.json",
         &[(source_file.path(), managed_destination.path())],
     );
-    let seeded_state = std::fs::read_to_string(state.path()).unwrap();
+    let seeded_state = fs_err::read_to_string(state.path()).unwrap();
     let new_blueprint = write_blueprint(
         &top,
         "new.json",
@@ -501,15 +514,15 @@ fn collapse_refuses_unmanaged_directory_entries_before_mutating() {
             .contains("contains paths not controlled by lny")
     );
     assert_eq!(
-        managed_destination.read_link().unwrap(),
+        fs_err::read_link(&managed_destination).unwrap(),
         source_file.path()
     );
     assert_eq!(
-        std::fs::read_to_string(unmanaged_destination).unwrap(),
+        fs_err::read_to_string(unmanaged_destination).unwrap(),
         "unmanaged"
     );
     assert_eq!(
-        std::fs::read_to_string(state.path()).unwrap(),
+        fs_err::read_to_string(state.path()).unwrap(),
         seeded_state
     );
 }
@@ -537,7 +550,7 @@ fn collapse_refuses_retargeted_child_before_mutating() {
         "state.json",
         &[(expected_source.path(), destination.path())],
     );
-    let seeded_state = std::fs::read_to_string(state.path()).unwrap();
+    let seeded_state = fs_err::read_to_string(state.path()).unwrap();
     let new_blueprint = write_blueprint(
         &top,
         "new.json",
@@ -551,10 +564,13 @@ fn collapse_refuses_retargeted_child_before_mutating() {
         String::from_utf8_lossy(&output.stderr)
             .contains("not controlled by us")
     );
-    assert_eq!(destination.read_link().unwrap(), foreign_source.path());
-    assert!(destination_dir.symlink_metadata().unwrap().is_dir());
     assert_eq!(
-        std::fs::read_to_string(state.path()).unwrap(),
+        fs_err::read_link(&destination).unwrap(),
+        foreign_source.path()
+    );
+    assert!(fs_err::symlink_metadata(&destination_dir).unwrap().is_dir());
+    assert_eq!(
+        fs_err::read_to_string(state.path()).unwrap(),
         seeded_state
     );
 }
@@ -600,7 +616,7 @@ fn state_without_new_blueprint_does_nothing() {
         .unwrap();
 
     assert!(output.status.success());
-    assert_eq!(std::fs::read_to_string(state.path()).unwrap(), "sentinel");
+    assert_eq!(fs_err::read_to_string(state.path()).unwrap(), "sentinel");
 }
 
 #[test]
@@ -617,12 +633,12 @@ fn first_run_writes_state() {
 
     assert_success(&output);
     assert!(dst.is_symlink());
-    assert_eq!(dst.read_link().unwrap(), src.path());
+    assert_eq!(fs_err::read_link(&dst).unwrap(), src.path());
 
     assert!(state.is_file());
     assert_eq!(read_json(state.path()), read_json(new_blueprint.path()));
     assert!(
-        std::fs::read_to_string(state.path())
+        fs_err::read_to_string(state.path())
             .unwrap()
             .contains(src.path().to_str().unwrap())
     );
@@ -639,15 +655,12 @@ fn rerun_same_blueprint_is_noop_with_stable_state() {
     let state = top.child("state.json");
 
     assert_success(&run_migration(new_blueprint.path(), state.path()));
-    let first_state = std::fs::read_to_string(state.path()).unwrap();
+    let first_state = fs_err::read_to_string(state.path()).unwrap();
 
     assert_success(&run_migration(new_blueprint.path(), state.path()));
 
-    assert_eq!(
-        std::fs::read_to_string(state.path()).unwrap(),
-        first_state
-    );
-    assert_eq!(dst.read_link().unwrap(), src.path());
+    assert_eq!(fs_err::read_to_string(state.path()).unwrap(), first_state);
+    assert_eq!(fs_err::read_link(&dst).unwrap(), src.path());
 }
 
 #[test]
@@ -686,8 +699,8 @@ fn migration_removes_old_and_records_new_state() {
 
     assert_success(&output);
     assert!(!lexists(gone_dst.path()));
-    assert_eq!(replaced_dst.read_link().unwrap(), new_src.path());
-    assert_eq!(fresh_dst.read_link().unwrap(), new_src.path());
+    assert_eq!(fs_err::read_link(&replaced_dst).unwrap(), new_src.path());
+    assert_eq!(fs_err::read_link(&fresh_dst).unwrap(), new_src.path());
     assert_eq!(read_json(state.path()), read_json(new_blueprint.path()));
 }
 
@@ -711,7 +724,7 @@ fn corrupt_state_fails_without_mutation() {
     );
     assert!(!lexists(dst.path()));
     assert_eq!(
-        std::fs::read_to_string(state.path()).unwrap(),
+        fs_err::read_to_string(state.path()).unwrap(),
         "{ definitely not json"
     );
 }
@@ -761,7 +774,7 @@ fn state_directory_or_wrong_version_is_hard_error() {
                 .to_string(),
             )
             .unwrap();
-        let seeded = std::fs::read_to_string(state.path()).unwrap();
+        let seeded = fs_err::read_to_string(state.path()).unwrap();
 
         let output = run_migration(new_blueprint.path(), state.path());
 
@@ -771,7 +784,7 @@ fn state_directory_or_wrong_version_is_hard_error() {
                 .contains("version mismatch")
         );
         assert!(!lexists(dst.path()));
-        assert_eq!(std::fs::read_to_string(state.path()).unwrap(), seeded);
+        assert_eq!(fs_err::read_to_string(state.path()).unwrap(), seeded);
     }
 }
 
@@ -804,7 +817,7 @@ fn interrupted_run_converges_on_retry() {
             (old2_src.path(), old2_dst.path()),
         ],
     );
-    let seeded_state = std::fs::read_to_string(state.path()).unwrap();
+    let seeded_state = fs_err::read_to_string(state.path()).unwrap();
     let new_blueprint = write_blueprint(
         &top,
         "new.json",
@@ -813,7 +826,7 @@ fn interrupted_run_converges_on_retry() {
 
     // The read-only directory only fails at execute time: the new link
     // is ensured and the first removal applied before the run dies.
-    std::fs::set_permissions(
+    fs_err::set_permissions(
         frozen.path(),
         std::fs::Permissions::from_mode(0o555),
     )
@@ -822,17 +835,17 @@ fn interrupted_run_converges_on_retry() {
     let failed = run_migration(new_blueprint.path(), state.path());
     assert!(!failed.status.success());
 
-    std::fs::set_permissions(
+    fs_err::set_permissions(
         frozen.path(),
         std::fs::Permissions::from_mode(0o755),
     )
     .unwrap();
 
     assert!(new_dst.is_symlink());
-    assert_eq!(new_dst.read_link().unwrap(), new_src.path());
-    assert_eq!(old2_dst.read_link().unwrap(), old2_src.path());
+    assert_eq!(fs_err::read_link(&new_dst).unwrap(), new_src.path());
+    assert_eq!(fs_err::read_link(&old2_dst).unwrap(), old2_src.path());
     assert_eq!(
-        std::fs::read_to_string(state.path()).unwrap(),
+        fs_err::read_to_string(state.path()).unwrap(),
         seeded_state
     );
 
@@ -841,7 +854,7 @@ fn interrupted_run_converges_on_retry() {
 
     assert!(!lexists(old1_dst.path()));
     assert!(!lexists(frozen.path()));
-    assert_eq!(new_dst.read_link().unwrap(), new_src.path());
+    assert_eq!(fs_err::read_link(&new_dst).unwrap(), new_src.path());
     assert_eq!(read_json(state.path()), read_json(new_blueprint.path()));
 }
 
@@ -866,13 +879,13 @@ fn replace_recovers_after_interrupted_run() {
     let output = run_migration(new_blueprint.path(), state.path());
 
     assert_success(&output);
-    assert_eq!(dst.read_link().unwrap(), new_src.path());
+    assert_eq!(fs_err::read_link(&dst).unwrap(), new_src.path());
     assert_eq!(read_json(state.path()), read_json(new_blueprint.path()));
 
     // A plain re-run from the recorded state stays a no-op.
     let rerun = run_migration(new_blueprint.path(), state.path());
     assert_success(&rerun);
-    assert_eq!(dst.read_link().unwrap(), new_src.path());
+    assert_eq!(fs_err::read_link(&dst).unwrap(), new_src.path());
 }
 
 #[test]
@@ -929,7 +942,7 @@ fn validate_checks_blueprint_without_filesystem_access() {
 // must not silently read through to whatever it points at.
 #[test]
 fn state_symlink_to_blueprint_is_hard_error() {
-    use std::os::unix::fs::symlink;
+    use fs_err::os::unix::fs::symlink;
 
     let top = make_tempdir!();
     let src = top.child("src").tap(|it| it.touch().unwrap());
@@ -948,7 +961,7 @@ fn state_symlink_to_blueprint_is_hard_error() {
             .contains("not a regular file")
     );
     assert!(!lexists(dst.path()));
-    assert_eq!(state.read_link().unwrap(), new_blueprint.path());
+    assert_eq!(fs_err::read_link(&state).unwrap(), new_blueprint.path());
 }
 
 // A dry run validates everything a real run validates, including the
@@ -1013,5 +1026,5 @@ fn dry_run_detects_collisions() {
 
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("occupied"));
-    assert_eq!(std::fs::read_to_string(dst.path()).unwrap(), "keep");
+    assert_eq!(fs_err::read_to_string(dst.path()).unwrap(), "keep");
 }

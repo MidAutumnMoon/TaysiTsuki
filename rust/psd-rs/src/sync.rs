@@ -492,10 +492,10 @@ fn fsync_dir(dir_path: &Path) -> Result<()> {
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "Tests")]
 mod tests {
-    use std::fs::create_dir_all;
-    use std::fs::read;
-    use std::fs::write;
-    use std::os::unix::fs::symlink;
+    use fs_err::create_dir_all;
+    use fs_err::os::unix::fs::symlink;
+    use fs_err::read;
+    use fs_err::write;
 
     use super::*;
 

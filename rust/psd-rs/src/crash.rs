@@ -299,9 +299,8 @@ fn cleanup_runtime(paths: &ProfilePaths) -> Result<()> {
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "Tests")]
 mod tests {
-    use std::fs;
-    use std::fs::create_dir_all;
-    use std::fs::write;
+    use fs_err::create_dir_all;
+    use fs_err::write;
     use std::thread::sleep;
     use std::time::Duration;
 
@@ -368,7 +367,7 @@ mod tests {
             RecoverOutcome::Recovered
         );
         assert_eq!(
-            fs::read(paths.dir.join("data")).unwrap(),
+            fs_err::read(paths.dir.join("data")).unwrap(),
             b"saved".as_slice()
         );
         assert!(!paths.dir.is_symlink());
@@ -408,7 +407,7 @@ mod tests {
             RecoverOutcome::Recovered
         );
         assert_eq!(
-            fs::read(paths.dir.join("data")).unwrap(),
+            fs_err::read(paths.dir.join("data")).unwrap(),
             b"new".as_slice()
         );
         assert!(!paths.back_ovfs.exists());
@@ -433,7 +432,7 @@ mod tests {
             RecoverOutcome::Recovered
         );
         assert_eq!(
-            fs::read(paths.dir.join("data")).unwrap(),
+            fs_err::read(paths.dir.join("data")).unwrap(),
             b"committed".as_slice()
         );
         assert!(!paths.dir.join(checkpoint::MARKER_NAME).exists());
@@ -453,7 +452,7 @@ mod tests {
             RecoverOutcome::Recovered
         );
         assert_eq!(
-            fs::read(paths.dir.join("data")).unwrap(),
+            fs_err::read(paths.dir.join("data")).unwrap(),
             b"old".as_slice()
         );
         assert!(!paths.back_ovfs.exists());
@@ -472,7 +471,7 @@ mod tests {
             RecoverOutcome::Recovered
         );
         assert_eq!(
-            fs::read(paths.dir.join("data")).unwrap(),
+            fs_err::read(paths.dir.join("data")).unwrap(),
             b"saved".as_slice()
         );
     }
@@ -487,7 +486,7 @@ mod tests {
             recover_with_mount(&paths, false).unwrap(),
             RecoverOutcome::Absent
         );
-        paths.dir.symlink_metadata().unwrap_err();
+        fs_err::symlink_metadata(&paths.dir).unwrap_err();
     }
 
     #[test]
@@ -500,7 +499,7 @@ mod tests {
             recover_with_mount(&paths, true).unwrap(),
             RecoverOutcome::Reattached
         );
-        assert_eq!(fs::read_link(&paths.dir).unwrap(), paths.tmp);
+        assert_eq!(fs_err::read_link(&paths.dir).unwrap(), paths.tmp);
     }
 
     #[test]
@@ -514,7 +513,7 @@ mod tests {
         let error =
             paths.classify_session(MountState::Unmounted).unwrap_err();
         assert!(error.to_string().contains("refusing to modify"));
-        assert_eq!(fs::read_link(&paths.dir).unwrap(), unrelated);
+        assert_eq!(fs_err::read_link(&paths.dir).unwrap(), unrelated);
     }
 
     #[test]

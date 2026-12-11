@@ -108,7 +108,7 @@ fn resolve_profile_path(
 #[expect(clippy::unwrap_used, clippy::indexing_slicing, reason = "Test")]
 mod tests {
     use super::*;
-    use std::fs::write;
+    use fs_err::write;
 
     #[test]
     fn parses_relative_and_absolute() {

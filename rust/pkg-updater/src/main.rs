@@ -141,7 +141,6 @@ fn find_repo_root(start: &Path) -> Result<PathBuf> {
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "Tests")]
 mod tests {
-    use std::fs;
     use std::path::Path;
 
     use tempfile::tempdir;
@@ -152,16 +151,19 @@ mod tests {
     fn finds_repo_root_from_nested_directories() {
         let git_root = tempdir().unwrap();
         let git_nested = git_root.path().join("rust/pkg-updater");
-        fs::create_dir_all(git_root.path().join(".git")).unwrap();
-        fs::create_dir_all(&git_nested).unwrap();
+        fs_err::create_dir_all(git_root.path().join(".git")).unwrap();
+        fs_err::create_dir_all(&git_nested).unwrap();
         assert_eq!(find_repo_root(&git_nested).unwrap(), git_root.path());
 
         let worktree_root = tempdir().unwrap();
         let worktree_nested =
             worktree_root.path().join("packages/cachyos");
-        fs::write(worktree_root.path().join(".git"), "gitdir: ../main")
-            .unwrap();
-        fs::create_dir_all(&worktree_nested).unwrap();
+        fs_err::write(
+            worktree_root.path().join(".git"),
+            "gitdir: ../main",
+        )
+        .unwrap();
+        fs_err::create_dir_all(&worktree_nested).unwrap();
         assert_eq!(
             find_repo_root(&worktree_nested).unwrap(),
             worktree_root.path()
@@ -169,8 +171,8 @@ mod tests {
 
         let jj_root = tempdir().unwrap();
         let jj_nested = jj_root.path().join("packages/firefox-bin");
-        fs::create_dir_all(jj_root.path().join(".jj")).unwrap();
-        fs::create_dir_all(&jj_nested).unwrap();
+        fs_err::create_dir_all(jj_root.path().join(".jj")).unwrap();
+        fs_err::create_dir_all(&jj_nested).unwrap();
         assert_eq!(find_repo_root(&jj_nested).unwrap(), jj_root.path());
 
         find_repo_root(Path::new("/")).unwrap_err();

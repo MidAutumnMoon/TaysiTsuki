@@ -5,9 +5,9 @@ use niri_ipc::Request;
 use niri_ipc::Response;
 use niri_ipc::socket::Socket;
 
+use fs_err::read_link;
+use fs_err::read_to_string;
 use std::env::var_os;
-use std::fs::read_link;
-use std::fs::read_to_string;
 use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::process::CommandExt as _;
 use std::path::Path;

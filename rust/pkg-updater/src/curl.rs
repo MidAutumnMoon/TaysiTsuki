@@ -60,7 +60,6 @@ fn run(command: &mut Command, url: &str) -> Result<Vec<u8>> {
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "Tests")]
 mod tests {
-    use std::fs;
     use std::io::Write as _;
 
     use tempfile::NamedTempFile;
@@ -84,7 +83,7 @@ mod tests {
         let destination_dir = tempdir().unwrap();
         let destination = destination_dir.path().join("downloaded.bin");
         download(&url, &destination).unwrap();
-        assert_eq!(fs::read(&destination).unwrap(), payload);
+        assert_eq!(fs_err::read(&destination).unwrap(), payload);
 
         let missing = format!(
             "file://{}/missing-file",

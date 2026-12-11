@@ -1,3 +1,55 @@
 absolute-paths-allowed-crates = [
     "std",
 ]
+
+disallowed-methods = [
+    # std::fs functions
+    { path = "std::fs::canonicalize", replacement = "fs_err::canonicalize" },
+    { path = "std::fs::copy", replacement = "fs_err::copy" },
+    { path = "std::fs::create_dir", replacement = "fs_err::create_dir" },
+    { path = "std::fs::create_dir_all", replacement = "fs_err::create_dir_all" },
+    { path = "std::fs::exists", replacement = "fs_err::exists" },
+    { path = "std::fs::hard_link", replacement = "fs_err::hard_link" },
+    { path = "std::fs::metadata", replacement = "fs_err::metadata" },
+    { path = "std::fs::read", replacement = "fs_err::read" },
+    { path = "std::fs::read_dir", replacement = "fs_err::read_dir" },
+    { path = "std::fs::read_link", replacement = "fs_err::read_link" },
+    { path = "std::fs::read_to_string", replacement = "fs_err::read_to_string" },
+    { path = "std::fs::remove_dir", replacement = "fs_err::remove_dir" },
+    { path = "std::fs::remove_dir_all", replacement = "fs_err::remove_dir_all" },
+    { path = "std::fs::remove_file", replacement = "fs_err::remove_file" },
+    { path = "std::fs::rename", replacement = "fs_err::rename" },
+    { path = "std::fs::set_permissions", replacement = "fs_err::set_permissions" },
+    { path = "std::fs::soft_link", reason = "deprecated; use fs_err::os symlink" },
+    { path = "std::fs::symlink_metadata", replacement = "fs_err::symlink_metadata" },
+    { path = "std::fs::write", replacement = "fs_err::write" },
+
+    # Path methods that perform I/O
+    { path = "std::path::Path::canonicalize", reason = "use fs_err::canonicalize" },
+    { path = "std::path::Path::metadata", reason = "use fs_err::metadata" },
+    { path = "std::path::Path::read_dir", reason = "use fs_err::read_dir" },
+    { path = "std::path::Path::read_link", reason = "use fs_err::read_link" },
+    { path = "std::path::Path::symlink_metadata", reason = "use fs_err::symlink_metadata" },
+    { path = "std::path::Path::try_exists", reason = "use fs_err::exists" },
+
+    # Optional: Path methods that swallow I/O errors
+    # { path = "std::path::Path::exists", reason = "swallows I/O errors; use fs_err::exists" },
+    # { path = "std::path::Path::is_file", reason = "swallows I/O errors; use fs_err::metadata" },
+    # { path = "std::path::Path::is_dir", reason = "swallows I/O errors; use fs_err::metadata" },
+    # { path = "std::path::Path::is_symlink", reason = "swallows I/O errors; use fs_err::symlink_metadata" },
+
+    # Optional: platform-specific symlinks (allow-invalid requires Rust 1.95+)
+    { path = "std::os::unix::fs::symlink", replacement = "fs_err::os::unix::fs::symlink", allow-invalid = true },
+    { path = "std::os::windows::fs::symlink_dir", replacement = "fs_err::os::windows::fs::symlink_dir", allow-invalid = true },
+    { path = "std::os::windows::fs::symlink_file", replacement = "fs_err::os::windows::fs::symlink_file", allow-invalid = true },
+    { path = "std::os::unix::fs::chown", replacement = "fs_err::os::unix::fs::chown", allow-invalid = true },
+    { path = "std::os::unix::fs::lchown", replacement = "fs_err::os::unix::fs::lchown", allow-invalid = true },
+    { path = "std::os::unix::fs::chroot", replacement = "fs_err::os::unix::fs::chroot", allow-invalid = true },
+]
+
+disallowed-types = [
+    { path = "std::fs::DirEntry", replacement = "fs_err::DirEntry" },
+    { path = "std::fs::File", replacement = "fs_err::File" },
+    { path = "std::fs::OpenOptions", replacement = "fs_err::OpenOptions" },
+    { path = "std::fs::ReadDir", replacement = "fs_err::ReadDir" },
+]

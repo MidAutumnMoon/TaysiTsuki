@@ -343,7 +343,7 @@ impl Step {
 
         // N.B. Deliberately allow a nonexistent src (e.g. linking
         // before installing). Emit a trace so typos are diagnosable.
-        if !src.try_exists().unwrap_or(false) {
+        if !fs_err::exists(src).unwrap_or(false) {
             trace!(
                 ?src,
                 "src does not exist; will create a dangling symlink"
@@ -805,11 +805,11 @@ mod test {
     use assert_fs::TempDir;
     use assert_fs::prelude::*;
 
-    use std::fs::remove_file;
-    use std::os::unix::fs::symlink;
+    use fs_err::os::unix::fs::symlink;
+    use fs_err::remove_file;
 
     fn lexists(path: &Path) -> bool {
-        path.symlink_metadata().is_ok()
+        fs_err::symlink_metadata(path).is_ok()
     }
 
     #[macro_export]
@@ -1118,7 +1118,7 @@ mod test {
         // TODO structural error
         assert!(
             dst.path().is_symlink()
-                && dst.path().read_link().unwrap() == src.path()
+                && fs_err::read_link(dst.path()).unwrap() == src.path()
         );
 
         // our symlinks (executed once, dst now is to src)
@@ -1151,8 +1151,11 @@ mod test {
 
             symlink.execute().unwrap();
             assert!(lexists(dir.path()));
-            assert!(dir.symlink_metadata().unwrap().is_dir());
-            assert_eq!(nested_dst.read_link().unwrap(), nested_src.path());
+            assert!(fs_err::symlink_metadata(&dir).unwrap().is_dir());
+            assert_eq!(
+                fs_err::read_link(&nested_dst).unwrap(),
+                nested_src.path()
+            );
         }
     }
 
@@ -1169,7 +1172,7 @@ mod test {
         // normal case
         symlink(&src, &dst).unwrap();
         step.clone().execute().unwrap();
-        assert!(!dst.try_exists().unwrap());
+        assert!(!fs_err::exists(&dst).unwrap());
 
         // Not our symlinks
         // the dst is removed last step, this symlink call
@@ -1242,7 +1245,7 @@ mod test {
 
             assert!(!lexists(nested_dst.path()));
             assert_eq!(
-                std::fs::read_to_string(no_touch).unwrap(),
+                fs_err::read_to_string(no_touch).unwrap(),
                 no_touch_text
             );
         }
@@ -1288,7 +1291,10 @@ mod test {
             };
 
             step.execute().unwrap();
-            assert_eq!(dst.read_link().unwrap().as_path(), new_src.path());
+            assert_eq!(
+                fs_err::read_link(&dst).unwrap().as_path(),
+                new_src.path()
+            );
         }
         // not ours
         {
@@ -1315,7 +1321,7 @@ mod test {
             symlink(&trdsrc, &dst).unwrap();
 
             assert!(step.execute().is_err());
-            assert_eq!(dst.read_link().unwrap(), trdsrc.path());
+            assert_eq!(fs_err::read_link(&dst).unwrap(), trdsrc.path());
         }
         // subdirs
         {
@@ -1349,7 +1355,7 @@ mod test {
             };
 
             step.execute().unwrap();
-            assert!(dir.symlink_metadata().unwrap().is_dir());
+            assert!(fs_err::symlink_metadata(&dir).unwrap().is_dir());
         }
         // Regression for BUGS.md #1: parent dir doesn't exist.
         {
@@ -1378,10 +1384,10 @@ mod test {
 
             step.execute().unwrap();
             assert!(lexists(dir.path()));
-            assert!(dir.symlink_metadata().unwrap().is_dir());
+            assert!(fs_err::symlink_metadata(&dir).unwrap().is_dir());
             assert!(
                 dst.is_symlink()
-                    && dst.read_link().unwrap() == new_src.path()
+                    && fs_err::read_link(&dst).unwrap() == new_src.path()
             );
         }
     }
@@ -1413,6 +1419,9 @@ mod test {
 
         step.check_feasibility().unwrap();
         step.execute().unwrap();
-        assert_eq!(dst.read_link().unwrap().as_path(), new_src.path());
+        assert_eq!(
+            fs_err::read_link(&dst).unwrap().as_path(),
+            new_src.path()
+        );
     }
 }

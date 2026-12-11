@@ -312,9 +312,9 @@ fn accepted_rsync_outcome(code: Option<i32>) -> Option<Outcome> {
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "Tests")]
 mod tests {
-    use std::fs::create_dir_all;
-    use std::fs::read;
-    use std::fs::write;
+    use fs_err::create_dir_all;
+    use fs_err::read;
+    use fs_err::write;
     use std::os::unix::process::ExitStatusExt as _;
     use std::process::ExitStatus;
 
