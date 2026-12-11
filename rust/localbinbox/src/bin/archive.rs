@@ -1,5 +1,4 @@
-use fs_err::remove_dir_all;
-use std::env::current_dir;
+use std::env;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -7,186 +6,188 @@ use std::process::Command;
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::ensure;
+use clap::Parser;
 use ino_color::ceprintln;
 use ino_color::fg::Yellow;
 use ino_iter::InoIter as _;
-use itertools::Itertools as _;
 use localbinbox::collect_read_dir;
 
-const CFG_7Z_PATH: Option<&str> = option_env!("CFG_7Z_PATH");
+const SEVEN_ZIP: &str = match option_env!("CFG_7Z_PATH") {
+    Some(path) => path,
+    None => "7zz",
+};
 const BACKUP_DIR_NAME: &str = ".backup";
 
 /// 7z wrapper.
-#[derive(clap::Parser)]
+#[derive(Parser)]
 #[derive(Debug)]
 struct CliOpts {
     /// Disable generating par2archive for the created archive.
-    #[clap(long, short = 'N')]
-    #[clap(default_value_t = false)]
+    #[arg(long, short = 'N')]
     no_par: bool,
 
     /// Don't remove source directories after archiving.
-    #[clap(long, short = 'K')]
-    #[clap(default_value_t = false)]
+    #[arg(long, short = 'K')]
     keep_source: bool,
+
+    /// Store files without compression (-mx0).
+    #[arg(long, short = 'Q')]
+    quick: bool,
 
     /// Directories to archive. If not supplied, glob current directory
     /// automatically for directories.
-    #[clap()]
-    inputs: Option<Vec<PathBuf>>,
+    inputs: Vec<PathBuf>,
+}
+
+/// A validated source directory and its sibling `<name>.7z` output.
+struct Target {
+    dir: PathBuf,
+    archive: PathBuf,
+}
+
+impl Target {
+    fn from_dir(dir: PathBuf) -> Result<Self> {
+        let name = dir.file_name().with_context(|| {
+            format!("Directory {} has no valid basename", dir.display())
+        })?;
+        let parent = dir.parent().with_context(|| {
+            format!("Directory {} has no valid parent", dir.display())
+        })?;
+        let mut archive_name = name.to_os_string();
+        archive_name.push(".7z");
+        let archive = parent.join(archive_name);
+        Ok(Self { dir, archive })
+    }
 }
 
 fn main() -> Result<()> {
     let CliOpts {
         no_par,
         keep_source,
+        quick,
         inputs,
-    } = <CliOpts as clap::Parser>::parse();
+    } = CliOpts::parse();
 
-    let cwd = current_dir().context("Failed to get CWD")?;
+    let cwd = env::current_dir().context("Failed to get CWD")?;
+    let targets = resolve_targets(&cwd, &inputs)?;
 
-    let dirs_to_archive = {
-        let paths = if let Some(inputs) = inputs {
-            let inputs =
-                inputs.into_iter().map(|i| cwd.join(i)).collect_vec();
-            ensure!(
-                inputs.iter().all(|path| path.is_dir()),
-                "Inputs must all be directories"
-            );
-            inputs
-        } else {
-            ceprintln!(Yellow, "No inputs, glob CWD for directories");
-            collect_read_dir(&cwd)?
-                .into_iter()
-                // Remove hidden files from auto found results
-                // Hidden dirs from manual inputs are not filtered though
-                .reject(|path| {
-                    path.file_name()
-                        .and_then(|name| name.to_str())
-                        .is_some_and(|name| name.starts_with('.'))
-                })
-                .collect()
-        };
-        ensure!(
-            paths.iter().all(|path| path.is_absolute()),
-            "[BUG] Some paths are not absolute"
-        );
-        paths
-            .into_iter()
-            // Only archive dirs
-            .select(|path| path.is_dir())
-            // Skip `.backup` dir
-            .reject(|path| {
-                path.file_name().is_some_and(|n| n == BACKUP_DIR_NAME)
-            })
-            .collect_vec()
-    };
-
-    for dir in &dirs_to_archive {
-        // Paths are absolute, they can't not have a basename or parent.
-        let basename = dir.file_name().ok_or_else(|| {
-            anyhow::anyhow!(
-                "[BUG] Directory {} has no valid basename",
-                dir.display()
-            )
+    for target in &targets {
+        create_verified_archive(target, quick).with_context(|| {
+            format!("Failed to archive {}", target.dir.display())
         })?;
-        let parent = dir.parent().ok_or_else(|| {
-            anyhow::anyhow!(
-                "[BUG] Directory {} has no valid parent name",
-                dir.display()
-            )
-        })?;
-        let archive = parent.join(format!(
-            "{}.7z",
-            basename.to_str().ok_or_else(|| anyhow::anyhow!(
-                "Failed to convert OsStr to str"
-            ))?
-        ));
-
-        ceprintln!(Yellow, "Archiving {}", basename.display());
-        archive_using_7z(dir, &archive)
-            .context("Failed to archive dir using 7z")?;
-
-        ceprintln!(Yellow, "Testing {}", archive.display());
-        test_archive(&archive).context("Failed to test archive")?;
 
         if no_par {
             ceprintln!(Yellow, "Skipping par2archive");
         } else {
-            ceprintln!(Yellow, ",par {}", archive.display());
-            par(&archive).context("Failed to ,par2")?;
+            ceprintln!(Yellow, ",par {}", target.archive.display());
+            run(Command::new(",par").arg(&target.archive), ",par")?;
         }
     }
 
     // Only delete sources after every archive has passed its test.
     if !keep_source {
-        for dir in &dirs_to_archive {
-            ceprintln!(Yellow, "Deleting source dir {}", dir.display());
-            remove_dir_all(dir)?;
+        for target in &targets {
+            ceprintln!(
+                Yellow,
+                "Deleting source dir {}",
+                target.dir.display()
+            );
+            fs_err::remove_dir_all(&target.dir)?;
         }
     }
 
     Ok(())
 }
 
-fn archive_using_7z(src: &Path, dst: &Path) -> Result<()> {
+fn resolve_targets(cwd: &Path, inputs: &[PathBuf]) -> Result<Vec<Target>> {
+    let dirs: Vec<PathBuf> = if inputs.is_empty() {
+        ceprintln!(Yellow, "No inputs, glob CWD for directories");
+        collect_read_dir(cwd)?
+            .into_iter()
+            .select(|path| path.is_dir())
+            // Skip hidden directories (including `.backup`) when
+            // auto-discovering.
+            .reject(|path| {
+                path.file_name().is_some_and(|name| {
+                    name.as_encoded_bytes().starts_with(b".")
+                })
+            })
+            .collect()
+    } else {
+        let dirs: Vec<PathBuf> =
+            inputs.iter().map(|input| cwd.join(input)).collect();
+        ensure!(
+            dirs.iter().all(|path| path.is_dir()),
+            "Inputs must all be directories"
+        );
+        dirs.into_iter()
+            .reject(|path| {
+                path.file_name()
+                    .is_some_and(|name| name == BACKUP_DIR_NAME)
+            })
+            .collect()
+    };
+
+    dirs.into_iter().map(Target::from_dir).collect()
+}
+
+fn create_verified_archive(target: &Target, quick: bool) -> Result<()> {
+    let compression_args: &[&str] = if quick {
+        // Store/copy mode, no compression.
+        &["-mx0"]
+    } else {
+        &[
+            // 7z lzma2
+            "-m0=lzma2",
+            // level of compression (x) and analysis (yx)
+            "-mx9",
+            "-myx9",
+            // Threads, less threads can yield better compression ratio.
+            "-mmt=2",
+            // 16GiB solid block
+            "-ms=16G",
+            // Sort files in solid archive
+            "-mqs=on",
+            // dictionary size
+            "-md=3840M",
+        ]
+    };
+
+    ceprintln!(Yellow, "Archiving {}", target.dir.display());
     // 7z manual somehow is really tedious to find,
     // <https://7zip.bugaco.com/7zip/MANUAL/cmdline/syntax.htm> is a more
     // complete manual
-    let status = Command::new(CFG_7Z_PATH.unwrap_or("7zz"))
-        // a : archive
-        .arg("a")
-        // Prevent changing source file' last access time.
-        .arg("-ssp")
-        // Stop archive if can't open source file.
-        .arg("-sse")
-        // Disable wildcard
-        .arg("-spd")
-        // it's 7z archive
-        .arg("-t7z")
-        // 7z lzma2
-        .arg("-m0=lzma2")
-        // level of compression (x) and analysis (yx)
-        .args(["-mx9", "-myx9"])
-        // Threads, less threads can yield better compression ratio.
-        .arg("-mmt=2")
-        // 16GiB solid block
-        .arg("-ms=16G")
-        // Sort files in solid archive
-        .arg("-mqs=on")
-        // dictionary size
-        .arg("-md=3840M")
-        .arg("--")
-        .arg(dst)
-        .arg(src)
-        .spawn()
-        .context("Failed to spawn 7z")?
-        .wait()
-        .context("Failed to wait for 7z")?;
-    ensure!(status.success(), "7z exited with error");
-    Ok(())
+    run(
+        Command::new(SEVEN_ZIP)
+            // a: archive
+            // -ssp: prevent changing source file's last access time
+            // -sse: stop archive if can't open source file
+            // -spd: disable wildcard
+            // -t7z: 7z archive format
+            .args(["a", "-ssp", "-sse", "-spd", "-t7z"])
+            .args(compression_args)
+            .arg("--")
+            .arg(&target.archive)
+            .arg(&target.dir),
+        "7z",
+    )?;
+
+    ceprintln!(Yellow, "Testing {}", target.archive.display());
+    run(
+        Command::new(SEVEN_ZIP)
+            // t: test archive integrity
+            .args(["t", "--"])
+            .arg(&target.archive),
+        "7z test",
+    )
 }
 
-fn test_archive(archive: &Path) -> Result<()> {
-    let status = Command::new(CFG_7Z_PATH.unwrap_or("7zz"))
-        // t : test archive integrity
-        .arg("t")
-        .arg("--")
-        .arg(archive)
+fn run(cmd: &mut Command, what: &str) -> Result<()> {
+    let status = cmd
         .spawn()
-        .context("Failed to spawn 7z")?
+        .with_context(|| format!("Failed to spawn {what}"))?
         .wait()
-        .context("Failed to wait for 7z")?;
-    ensure!(status.success(), "7z test exited with error");
-    Ok(())
-}
-
-fn par(archive: &Path) -> Result<()> {
-    let status = Command::new(",par")
-        .arg(archive)
-        .spawn()
-        .context("Failed to spawn ,par")?
-        .wait()?;
-    ensure!(status.success(), ",par exited with error");
+        .with_context(|| format!("Failed to wait for {what}"))?;
+    ensure!(status.success(), "{what} exited with error");
     Ok(())
 }
