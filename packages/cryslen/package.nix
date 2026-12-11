@@ -65,9 +65,11 @@ tsuki.rust.buildRustPackage {
         cp -r assets/icons/hicolor $out/share/icons/
     '';
 
-    RUSTFLAGS = with stdenv;
-        lib.optional hostPlatform.isx86_64 "-Ctarget-cpu=x86-64-v3"
-    ;
+    RUSTFLAGS =
+        lib.optional stdenv.hostPlatform.isx86_64 "-Ctarget-cpu=x86-64-v3";
+
+    NIX_CFLAGS_COMPILE =
+        lib.optional stdenv.hostPlatform.isx86_64 "-march=x86-64-v3";
 
     meta = {
         homepage = "https://github.com/MidAutumnMoon/cryslen";
