@@ -17,6 +17,7 @@ fs-err = "3.3.2"
 niri-ipc = "=26.4.0"
 
 [profile.release]
+lto = "thin"
 strip = "debuginfo"
 
 [profile.release.build-override]
