@@ -32,6 +32,7 @@
         just
         dix
         rom
+        rclone
 
         nodejs
         pnpm_12
