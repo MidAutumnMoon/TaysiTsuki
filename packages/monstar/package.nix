@@ -16,14 +16,14 @@
 stdenvNoCC.mkDerivation (drvSelf: {
 
     pname = "monstar";
-    version = "1.4.1";
+    version = "1.5.0";
 
     src = tsuki.fetchGitHubRelease {
         owner = "rockorager";
         repo = "monstar";
         tag = "v${drvSelf.version}";
         file = "monstar-${drvSelf.version}-x86_64-linux.tar.gz";
-        hash = "sha256-doaWAbgkPdwIjIOoAb3C19K0iK4+pDmklMhMpk6kTIY=";
+        hash = "sha256-Y0f8TwDh0+nZs20kgS+q0ZcreJSdTlgHVMYUCPehbAo=";
     };
 
     nativeBuildInputs = [ autoPatchelfHook ];
