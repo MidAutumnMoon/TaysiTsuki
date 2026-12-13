@@ -208,7 +208,7 @@
     "git_panel": {
         "dock": "right"
     },
-    "load_direnv": "shell_hook",
+    "load_direnv": "direct",
     "show_completions_on_input": false,
     "relative_line_numbers": "enabled",
     "completions": {
@@ -295,7 +295,8 @@
             "tab_size": 4
         },
         "Rust": {
-            "formatter": "language_server"
+            "formatter": "language_server",
+            "language_servers": ["rust-glancer", "!rust-analyzer"],
         },
         "HTML": {
             "prettier": { "allowed": false },
@@ -358,6 +359,14 @@
                         "group": "item",
                         "enforce": true
                     }
+                }
+            }
+        },
+        "rust-glancer": {
+            "initialization_options": {
+                "diagnostics": {
+                    "onSave": true,
+                    // "command": "clippy"
                 }
             }
         },
