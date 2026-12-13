@@ -5,6 +5,8 @@ description: Use when choosing or reviewing names in code, or deciding whether a
 
 Check each name where it's used: can you understand the line without looking up its definition?
 
+The default scope is current changeset unless it's explicitly stated.
+
 ### Names
 
 - Name what the value represents, not how it was produced: `activeUsers`, not `filteredData`.

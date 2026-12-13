@@ -9,6 +9,8 @@ Strongly delete by default. Keep an optional comment only when all three hold: i
 
 Assume code readers know the language, libraries, and standard concepts; treat project-specific rules as new information. For private code and inline code literals, assume they also read the body. Do not add new explanatory comments or invent details to pad existing ones.
 
+By default, run this skill on the current changeset unless it's explicitly stated.
+
 ## Scope
 
 - Review the named files, or the current change if no files are named. Read related files as well.
