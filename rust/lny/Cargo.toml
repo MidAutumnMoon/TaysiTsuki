@@ -11,7 +11,7 @@ rust-version.workspace = true
 bpaf = { version = "0.9.29", features = ["dull-color", "autocomplete"] }
 fs-err.workspace = true
 ino_tracing = "1.0.0"
-itertools = "0.15.0"
+itertools = "0.16.0"
 rand = "0.10.4"
 rootcause = "0.13.0"
 serde = { version = "1.0.229", features = ["derive"] }
