@@ -1,7 +1,6 @@
 ---
 name: all-roads-lead-to-rome
 description: "If we implement the request as-is, the result will be ugly. Step back and rethink."
-disable-model-invocation: true
 ---
 
 Hmm, let's pause and step back before writing code. Under current constraints, implementing my request or the current plan as-is will result in messy and ugly codes. I hate that.

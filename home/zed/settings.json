@@ -366,7 +366,7 @@
             "initialization_options": {
                 "diagnostics": {
                     "onSave": true,
-                    // "command": "clippy"
+                    "command": "clippy"
                 }
             }
         },
