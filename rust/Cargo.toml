@@ -6,9 +6,8 @@ exclude = ["target"]
 [workspace.package]
 authors = ["MidAutumnMoon"]
 license = "GPL-3.0-or-later"
-repository = "https://github.com/MidAutumnMoon/InOri"
 edition = "2024"
-rust-version = "1.99.0"
+rust-version = "1.100.0"
 
 [workspace.dependencies]
 anyhow = "1.0.100"

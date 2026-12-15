@@ -6,12 +6,11 @@ use std::process::ExitCode;
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::ensure;
+use ino_cli as cli;
+use ino_cli::Command;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tracing::debug;
-
-use crate::cachyos::Args as CachyosArgs;
-use crate::firefox::Args as FirefoxArgs;
 
 mod cachyos;
 mod checksum;
@@ -21,31 +20,132 @@ mod package;
 
 const STALE_EXIT_CODE: u8 = 3;
 
-/// Maintain `TaysiTsuki` packages.
-#[derive(clap::Parser)]
-#[expect(
-    clippy::doc_markdown,
-    reason = "Clap renders these comments as plain text"
-)]
 enum App {
-    /// Update upstream packages via `nix-update`.
     Update {
-        /// Manifest path. Defaults to packages/tsuki.nix in this worktree.
-        #[arg(long, short)]
         manifest: Option<PathBuf>,
     },
+    CachyosCheck {
+        package_dir: Option<PathBuf>,
+    },
+    CachyosUpdate {
+        package_dir: Option<PathBuf>,
+        force: bool,
+    },
+    CachyosGenConfig {
+        input: PathBuf,
+        output: PathBuf,
+    },
+    FirefoxCheck {
+        package_dir: Option<PathBuf>,
+    },
+    FirefoxUpdate {
+        package_dir: Option<PathBuf>,
+        force: bool,
+    },
+}
 
-    /// Maintain the prebuilt CachyOS kernel pin.
-    Cachyos(CachyosArgs),
+fn package_dir_option(
+    default_relative: &str,
+) -> cli::ValueOption<Option<PathBuf>, cli::Optional> {
+    cli::option::<PathBuf>("package-dir", "DIR")
+        .help(format!(
+            "Package directory. Defaults to {default_relative} in this worktree."
+        ))
+        .optional()
+}
 
-    /// Maintain the Mozilla Firefox binary pin.
-    Firefox(FirefoxArgs),
+fn cli() -> Command<App> {
+    let update = Command::new("update")
+        .about("Update upstream packages via `nix-update`.")
+        .parser(cli::fields!(App::Update {
+            manifest: cli::option::<PathBuf>(
+                ('m', "manifest"),
+                "MANIFEST"
+            )
+            .help(
+                "Manifest path. Defaults to packages/tsuki.nix \
+                 in this worktree."
+            )
+            .optional(),
+        }));
+
+    let cachyos = Command::new("cachyos")
+        .about("Maintain the prebuilt CachyOS kernel pin.")
+        .parser(cli::subcommands([
+            Command::new("check")
+                .about(
+                    "Check whether the pinned CachyOS kernel is current.\n\n\
+                     Exits 3 when the pinned release is stale.",
+                )
+                .parser(cli::fields!(App::CachyosCheck {
+                    package_dir: package_dir_option(
+                        cachyos::DEFAULT_PACKAGE_DIR,
+                    ),
+                })),
+            Command::new("update")
+                .about(
+                    "Download and pin the current CachyOS kernel and headers.",
+                )
+                .parser(cli::fields!(App::CachyosUpdate {
+                    package_dir: package_dir_option(
+                        cachyos::DEFAULT_PACKAGE_DIR,
+                    ),
+                    force: cli::flag("force").help(
+                        "Regenerate the pin even when upstream metadata \
+                         is unchanged.",
+                    ),
+                })),
+            Command::new("gen-config")
+                .about("Convert a Linux kernel `.config` to a JSON object.")
+                .parser(cli::fields!(App::CachyosGenConfig {
+                    input: cli::positional::<PathBuf>("CONFIG")
+                        .help(
+                            "Kernel .config path, or - for standard input.",
+                        ),
+                    output: cli::option::<PathBuf>(('o', "output"), "OUTPUT")
+                        .default(PathBuf::from("-"))
+                        .help("Output path, or - for standard output."),
+                })),
+        ]));
+
+    let firefox = Command::new("firefox")
+        .about("Maintain the Mozilla Firefox binary pin.")
+        .parser(cli::subcommands([
+            Command::new("check")
+                .about(
+                    "Check whether the pinned Firefox release is current.\n\n\
+                     Exits 3 when a newer patched release is available.",
+                )
+                .parser(cli::fields!(App::FirefoxCheck {
+                    package_dir: package_dir_option(
+                        firefox::DEFAULT_PACKAGE_DIR,
+                    ),
+                })),
+            Command::new("update")
+                .about("Pin the latest patched Mozilla Firefox release.")
+                .parser(cli::fields!(App::FirefoxUpdate {
+                    package_dir: package_dir_option(
+                        firefox::DEFAULT_PACKAGE_DIR,
+                    ),
+                    force: cli::flag("force").help(
+                        "Regenerate release.json even when the pin is \
+                         unchanged.",
+                    ),
+                })),
+        ]));
+
+    Command::new("pkg-updater")
+        .about("Maintain `TaysiTsuki` packages.")
+        .parser(cli::subcommands([update, cachyos, firefox]))
 }
 
 fn main() -> Result<ExitCode> {
     let _log_guard = ino_tracing::init_tracing_subscriber();
 
-    let app = <App as clap::Parser>::parse();
+    let app = match cli().parse_process() {
+        Ok(app) => app,
+        Err(early_exit) => return Ok(early_exit.emit()),
+    };
 
     match app {
         App::Update { manifest } => {
@@ -54,9 +154,24 @@ fn main() -> Result<ExitCode> {
             println!("{summary}");
             Ok(ExitCode::SUCCESS)
         }
-
-        App::Cachyos(args) => cachyos::run(args),
-        App::Firefox(args) => firefox::run(args),
+        App::CachyosCheck { package_dir } => {
+            cachyos::check(package_dir.as_deref())
+        }
+        App::CachyosUpdate { package_dir, force } => {
+            cachyos::update(package_dir.as_deref(), force)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        App::CachyosGenConfig { input, output } => {
+            cachyos::generate_config(&input, &output)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        App::FirefoxCheck { package_dir } => {
+            firefox::check(package_dir.as_deref())
+        }
+        App::FirefoxUpdate { package_dir, force } => {
+            firefox::update(package_dir.as_deref(), force)?;
+            Ok(ExitCode::SUCCESS)
+        }
     }
 }
 

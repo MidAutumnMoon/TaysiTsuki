@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::path::PathBuf;
 use std::process::ExitCode;
 use std::str;
 use std::str::FromStr as _;
@@ -20,54 +19,13 @@ use crate::read_json;
 use crate::write_json_if_changed;
 
 const PACKAGE_NAME: &str = "firefox-bin";
-const DEFAULT_PACKAGE_DIR: &str = "packages/firefox-bin";
+pub const DEFAULT_PACKAGE_DIR: &str = "packages/firefox-bin";
 const RELEASES_METADATA_URL: &str =
     "https://product-details.mozilla.org/1.0/firefox.json";
 const ARCHIVE_RELEASES_ORIGIN: &str =
     "https://archive.mozilla.org/pub/firefox/releases";
 const LOCALE: &str = "en-US";
 const ARCHITECTURES: [&str; 2] = ["linux-x86_64", "linux-aarch64"];
-
-#[derive(clap::Args)]
-#[derive(Debug)]
-pub struct Args {
-    #[command(subcommand)]
-    command: Command,
-}
-
-#[derive(clap::Subcommand)]
-#[derive(Debug)]
-enum Command {
-    /// Check whether the pinned Firefox release is current.
-    ///
-    /// Exits 3 when a newer patched release is available.
-    Check {
-        /// Package directory. Defaults to packages/firefox-bin in this worktree.
-        #[arg(long, value_name = "DIR")]
-        package_dir: Option<PathBuf>,
-    },
-
-    /// Pin the latest patched Mozilla Firefox release.
-    Update {
-        /// Package directory. Defaults to packages/firefox-bin in this worktree.
-        #[arg(long, value_name = "DIR")]
-        package_dir: Option<PathBuf>,
-
-        /// Regenerate release.json even when the pin is unchanged.
-        #[arg(long)]
-        force: bool,
-    },
-}
-
-pub fn run(args: Args) -> Result<ExitCode> {
-    match args.command {
-        Command::Check { package_dir } => check(package_dir.as_deref()),
-        Command::Update { package_dir, force } => {
-            update(package_dir.as_deref(), force)?;
-            Ok(ExitCode::SUCCESS)
-        }
-    }
-}
 
 enum ReleaseStatus {
     UpToDate,
@@ -90,7 +48,7 @@ fn compare_releases(
     }
 }
 
-fn check(package_dir_arg: Option<&Path>) -> Result<ExitCode> {
+pub fn check(package_dir_arg: Option<&Path>) -> Result<ExitCode> {
     let directory = package_dir(package_dir_arg, DEFAULT_PACKAGE_DIR)?;
     let pinned: Release = read_json(&directory.join("release.json"))?;
     let upstream = fetch_upstream()?;
@@ -122,7 +80,7 @@ fn check(package_dir_arg: Option<&Path>) -> Result<ExitCode> {
     }
 }
 
-fn update(package_dir_arg: Option<&Path>, force: bool) -> Result<()> {
+pub fn update(package_dir_arg: Option<&Path>, force: bool) -> Result<()> {
     let directory = package_dir(package_dir_arg, DEFAULT_PACKAGE_DIR)?;
     let release_path = directory.join("release.json");
     let pinned: Release = read_json(&release_path)?;

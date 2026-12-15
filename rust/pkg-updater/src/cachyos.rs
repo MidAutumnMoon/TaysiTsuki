@@ -6,7 +6,6 @@ use std::io::Read;
 use std::io::Write as _;
 use std::path::Component;
 use std::path::Path;
-use std::path::PathBuf;
 use std::process::ExitCode;
 use std::str;
 
@@ -28,73 +27,13 @@ use crate::render_json;
 use crate::write_json_if_changed;
 
 const PACKAGE_NAME: &str = "linux-cachyos";
-const DEFAULT_PACKAGE_DIR: &str = "packages/cachyos";
+pub const DEFAULT_PACKAGE_DIR: &str = "packages/cachyos";
 const REPOSITORY: &str = "cachyos-v3";
 const ARCHITECTURE: &str = "x86_64_v3";
 const MIRROR_ORIGIN: &str = "https://cdn77.cachyos.org";
 const MAX_ARCHIVE_METADATA_SIZE: u64 = 4 * 1024 * 1024;
 
-#[derive(clap::Args)]
-#[derive(Debug)]
-pub struct Args {
-    #[command(subcommand)]
-    command: Command,
-}
-
-#[derive(clap::Subcommand)]
-#[derive(Debug)]
-#[expect(
-    clippy::doc_markdown,
-    reason = "Clap renders these comments as plain text"
-)]
-enum Command {
-    /// Check whether the pinned CachyOS kernel is current.
-    ///
-    /// Exits 3 when the pinned release is stale.
-    Check {
-        /// Package directory. Defaults to packages/cachyos in this worktree.
-        #[arg(long, value_name = "DIR")]
-        package_dir: Option<PathBuf>,
-    },
-
-    /// Download and pin the current CachyOS kernel and headers.
-    Update {
-        /// Package directory. Defaults to packages/cachyos in this worktree.
-        #[arg(long, value_name = "DIR")]
-        package_dir: Option<PathBuf>,
-
-        /// Regenerate the pin even when upstream metadata is unchanged.
-        #[arg(long)]
-        force: bool,
-    },
-
-    /// Convert a Linux kernel `.config` to a JSON object.
-    GenConfig {
-        /// Kernel .config path, or - for standard input.
-        #[arg(value_name = "CONFIG")]
-        input: PathBuf,
-
-        /// Output path, or - for standard output.
-        #[arg(long, short, default_value = "-", value_name = "OUTPUT")]
-        output: PathBuf,
-    },
-}
-
-pub fn run(args: Args) -> Result<ExitCode> {
-    match args.command {
-        Command::Check { package_dir } => check(package_dir.as_deref()),
-        Command::Update { package_dir, force } => {
-            update(package_dir.as_deref(), force)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        Command::GenConfig { input, output } => {
-            generate_config(&input, &output)?;
-            Ok(ExitCode::SUCCESS)
-        }
-    }
-}
-
-fn check(package_dir_arg: Option<&Path>) -> Result<ExitCode> {
+pub fn check(package_dir_arg: Option<&Path>) -> Result<ExitCode> {
     let directory = package_dir(package_dir_arg, DEFAULT_PACKAGE_DIR)?;
     let pinned: Release = read_json(&directory.join("release.json"))?;
     let upstream = fetch_upstream()?;
@@ -115,7 +54,7 @@ fn check(package_dir_arg: Option<&Path>) -> Result<ExitCode> {
     }
 }
 
-fn update(package_dir_arg: Option<&Path>, force: bool) -> Result<()> {
+pub fn update(package_dir_arg: Option<&Path>, force: bool) -> Result<()> {
     let directory = package_dir(package_dir_arg, DEFAULT_PACKAGE_DIR)?;
     let release_path = directory.join("release.json");
     let config_path = directory.join("config.json");
@@ -153,7 +92,7 @@ fn update(package_dir_arg: Option<&Path>, force: bool) -> Result<()> {
     Ok(())
 }
 
-fn generate_config(input: &Path, output: &Path) -> Result<()> {
+pub fn generate_config(input: &Path, output: &Path) -> Result<()> {
     let raw = if input == Path::new("-") {
         let mut raw = Vec::new();
         io::stdin()
