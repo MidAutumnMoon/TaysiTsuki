@@ -21,14 +21,14 @@ buildFHSEnv (finalAttrs: let
 
 in {
     pname = "folia-major";
-    version = "0.8.2";
+    version = "0.8.4";
 
     src = tsuki.fetchGitHubRelease {
         owner = "chthollyphile";
         repo = "folia-major";
         tag = "v${finalAttrs.version}";
         file = "folia-major-${finalAttrs.version}-linux-x64.tar.gz";
-        hash = "sha256-Wd4YHYzHfJvUedr6Mlf2gYFhf/bLzh/bDVT1MSEkwYY=";
+        hash = "sha256-lhB4oG0lYAEoD2a+ZbnZ9O9fM5rX8wwRxrGfcdxtuoY=";
     };
 
     targetPkgs = pkgs: with pkgs; [
