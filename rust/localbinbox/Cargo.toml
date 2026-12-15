@@ -9,7 +9,7 @@ rust-version.workspace = true
 [dependencies]
 anyhow.workspace = true
 fs-err.workspace = true
-ino_cli = "0.2.0"
+ino_cli.workspace = true
 ino_color = "5.0.0"
 ino_iter = "0.2.0"
 itertools = "0.16.0"
