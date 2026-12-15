@@ -2,7 +2,6 @@
 //!
 //! The path model lives in `paths.rs`; crash recovery in `crash.rs`.
 
-use std::io::stdout;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::thread::sleep;
@@ -12,11 +11,7 @@ use std::time::Instant;
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::bail;
-use clap::CommandFactory as _;
-use clap::Parser;
-use clap::Subcommand;
-use clap_complete::Shell;
-use clap_complete::generate;
+use ino_cli as cli;
 use tracing::debug;
 use tracing::error;
 use tracing::info;
@@ -41,47 +36,73 @@ use sync::State;
 const APP_EXIT_TIMEOUT: Duration = Duration::from_secs(120);
 const APP_EXIT_POLL_INTERVAL: Duration = Duration::from_millis(250);
 
-#[derive(Debug, Parser)]
-#[command(
-    name = "psd",
-    version,
-    about = "Sync app profiles to tmpfs via overlayfs"
-)]
+#[derive(Debug)]
 struct Cli {
-    /// Path to config.json. Required for sync commands; ignored by `preview`.
-    #[arg(long, global = true)]
     config: Option<PathBuf>,
-
-    #[command(subcommand)]
     command: Command,
 }
 
-#[derive(Debug, Subcommand)]
+#[derive(Debug, Clone, Copy)]
 enum Command {
-    /// Mount overlays and symlink profiles.
     Startup,
-    /// Rsync overlay view -> back-ovfs.
     Resync,
-    /// Persist the delta and tear down; refuses while the app is running.
     Unsync,
-    /// Wait for terminating apps, then persist and tear down.
     Shutdown,
-    /// Detect and normalize ungraceful state.
     Recover,
-    /// Generate shell completions to stdout.
-    Completions {
-        #[arg(value_enum)]
-        shell: Shell,
-    },
-    /// Show what would be / is being managed. Scans all supported apps;
-    /// does not require config.
     Preview,
+}
+
+fn cli() -> cli::Command<Cli> {
+    let config = cli::option::<PathBuf>("config", "CONFIG")
+        .help(
+            "Path to config.json. Required for sync commands; \
+             ignored by `preview`",
+        )
+        .optional()
+        .global();
+    let command = cli::subcommands([
+        cli::Command::new("startup")
+            .about("Mount overlays and symlink profiles")
+            .value(Command::Startup),
+        cli::Command::new("resync")
+            .about("Rsync overlay view -> back-ovfs")
+            .value(Command::Resync),
+        cli::Command::new("unsync")
+            .about(
+                "Persist the delta and tear down; refuses while the app is \
+                 running",
+            )
+            .value(Command::Unsync),
+        cli::Command::new("shutdown")
+            .about("Wait for terminating apps, then persist and tear down")
+            .value(Command::Shutdown),
+        cli::Command::new("recover")
+            .about("Detect and normalize ungraceful state")
+            .value(Command::Recover),
+        cli::Command::new("preview")
+            .about(
+                "Show what would be / is being managed. Scans all supported \
+                 apps; does not require config",
+            )
+            .value(Command::Preview),
+    ]);
+    cli::Command::new("psd")
+        .version(env!("CARGO_PKG_VERSION"))
+        .about("Sync app profiles to tmpfs via overlayfs")
+        .completion_command()
+        .parser(cli::fields!(Cli {
+            config: config,
+            command: command,
+        }))
 }
 
 fn main() -> ExitCode {
     let _log_guard = ino_tracing::init_tracing_subscriber();
-    let cli = Cli::parse();
-    match run(&cli) {
+    let options = match cli().parse_process() {
+        Ok(options) => options,
+        Err(early_exit) => return early_exit.emit(),
+    };
+    match run(options) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             // Alternate Display includes anyhow's context chain without the
@@ -92,53 +113,36 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(cli: &Cli) -> Result<()> {
-    // Completions need no runtime env; `State::new()` requires
-    // XDG_RUNTIME_DIR, which is absent in build sandboxes.
-    if let Command::Completions { shell } = &cli.command {
-        let mut cmd = Cli::command();
-        generate(*shell, &mut cmd, "psd", &mut stdout());
-        return Ok(());
-    }
-
+fn run(options: Cli) -> Result<()> {
     let state = State::new()?;
-    let _lock = if matches!(&cli.command, Command::Preview) {
-        None
-    } else {
-        Some(state.acquire_lock()?)
-    };
-    // Sync commands need config; preview scans all supported apps.
-    let profiles = match cli.command {
+    let Cli { config, command } = options;
+    let config = config.as_deref();
+    match command {
         Command::Preview => {
             let found = discover(&state, AppKind::iter())?;
             for (kind, err) in &found.failures {
                 warn!(app = kind.as_ref(), error = %format_args!("{err:#}"), "discovery failed");
             }
-            found.profiles
+            validate_profiles(&state, &found.profiles)?;
+            cmd_preview(&state, &found.profiles)
         }
-        Command::Startup
-        | Command::Resync
-        | Command::Unsync
-        | Command::Shutdown
-        | Command::Recover
-        | Command::Completions { .. } => load_profiles(cli, &state)?,
-    };
-    validate_profiles(&state, &profiles)?;
-
-    match cli.command {
-        Command::Startup => cmd_startup(&state, &profiles)?,
-        Command::Resync => cmd_resync(&state, &profiles)?,
-        Command::Unsync => cmd_unsync(&state, &profiles)?,
-        Command::Shutdown => cmd_shutdown(&state, &profiles)?,
-        Command::Recover => cmd_recover(&state, &profiles)?,
-        Command::Preview => cmd_preview(&state, &profiles)?,
-        #[expect(
-            clippy::unreachable,
-            reason = "completions returned before runtime state was set up"
-        )]
-        Command::Completions { .. } => unreachable!(),
+        Command::Startup => run_sync(&state, config, cmd_startup),
+        Command::Resync => run_sync(&state, config, cmd_resync),
+        Command::Unsync => run_sync(&state, config, cmd_unsync),
+        Command::Shutdown => run_sync(&state, config, cmd_shutdown),
+        Command::Recover => run_sync(&state, config, cmd_recover),
     }
-    Ok(())
+}
+
+fn run_sync(
+    state: &State,
+    config: Option<&std::path::Path>,
+    command: impl FnOnce(&State, &[AppProfile]) -> Result<()>,
+) -> Result<()> {
+    let _lock = state.acquire_lock()?;
+    let profiles = load_profiles(config, state)?;
+    validate_profiles(state, &profiles)?;
+    command(state, &profiles)
 }
 
 fn load_config(path: Option<&std::path::Path>) -> Result<Config> {
@@ -151,8 +155,11 @@ fn load_config(path: Option<&std::path::Path>) -> Result<Config> {
     })
 }
 
-fn load_profiles(cli: &Cli, state: &State) -> Result<Vec<AppProfile>> {
-    let cfg = load_config(cli.config.as_deref())?;
+fn load_profiles(
+    config: Option<&std::path::Path>,
+    state: &State,
+) -> Result<Vec<AppProfile>> {
+    let cfg = load_config(config)?;
     let discovered = discover(state, cfg.apps.iter().copied())?;
     // Report broken installs but carry on with what was found.
     for (kind, err) in &discovered.failures {

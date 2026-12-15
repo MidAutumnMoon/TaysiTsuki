@@ -33,12 +33,12 @@ tsuki.rust.buildRustPackage rec {
     postInstall = ''
         # Generate and install shell completions from the unwrapped
         # binary (before wrapProgram moves it). Completions only need
-        # clap metadata, no runtime deps.
+        # CLI metadata, no runtime deps.
         bin="$out/bin/psd"
         installShellCompletion --cmd psd \
-            --bash <("$bin" completions bash) \
-            --fish <("$bin" completions fish) \
-            --zsh  <("$bin" completions zsh)
+            --bash <("$bin" completion bash) \
+            --fish <("$bin" completion fish) \
+            --zsh  <("$bin" completion zsh)
 
         # Wrap psd with store-path runtime deps so it works without
         # polluting global PATH. fusermount3 is NOT included here -- it

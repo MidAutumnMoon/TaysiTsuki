@@ -6,7 +6,7 @@ use std::process::Command;
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::ensure;
-use clap::Parser;
+use ino_cli as cli;
 use ino_color::ceprintln;
 use ino_color::fg::Yellow;
 use ino_iter::InoIter as _;
@@ -18,25 +18,30 @@ const SEVEN_ZIP: &str = match option_env!("CFG_7Z_PATH") {
 };
 const BACKUP_DIR_NAME: &str = ".backup";
 
-/// 7z wrapper.
-#[derive(Parser)]
 #[derive(Debug)]
 struct CliOpts {
-    /// Disable generating par2archive for the created archive.
-    #[arg(long, short = 'N')]
     no_par: bool,
-
-    /// Don't remove source directories after archiving.
-    #[arg(long, short = 'K')]
     keep_source: bool,
-
-    /// Store files without compression (-mx0).
-    #[arg(long, short = 'Q')]
     quick: bool,
-
-    /// Directories to archive. If not supplied, glob current directory
-    /// automatically for directories.
     inputs: Vec<PathBuf>,
+}
+
+fn cli() -> cli::Command<CliOpts> {
+    cli::Command::new("archive")
+        .about("7z wrapper")
+        .parser(cli::fields!(CliOpts {
+            no_par: cli::flag(('N', "no-par")).help(
+                "Disable generating par2archive for the created archive"
+            ),
+            keep_source: cli::flag(('K', "keep-source"))
+                .help("Don't remove source directories after archiving"),
+            quick: cli::flag(('Q', "quick"))
+                .help("Store files without compression (-mx0)"),
+            inputs: cli::positional::<PathBuf>("INPUTS").many().help(
+                "Directories to archive. If not supplied, glob current \
+                 directory automatically for directories",
+            ),
+        }))
 }
 
 /// A validated source directory and its sibling `<name>.7z` output.
@@ -66,7 +71,7 @@ fn main() -> Result<()> {
         keep_source,
         quick,
         inputs,
-    } = CliOpts::parse();
+    } = cli().parse_or_exit();
 
     let cwd = env::current_dir().context("Failed to get CWD")?;
     let targets = resolve_targets(&cwd, &inputs)?;
