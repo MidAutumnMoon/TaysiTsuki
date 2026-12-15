@@ -23,11 +23,11 @@ tsuki.rust.buildRustPackage {
     src = fetchFromGitHub {
         owner = "MidAutumnMoon";
         repo = "cryslen";
-        rev = "c2a5d4ab57c5d750e7e8181132fc195032273862";
-        hash = "sha256-VmwPJkVNfOxA8/WErOU50SKJPO80Vd/VRHdGHRSRXJQ=";
+        rev = "16395fa1c152cc3c0c5c53993cd21edac6f2a813";
+        hash = "sha256-mBTzx2u9MAcKgPqJ9pdS39eLq4JG3UjZxVC5bRsT+SE=";
     };
 
-    cargoHash = "sha256-SZB90XldpO+d2IEmDSO5bqrs76zFGmNpdNHJN7ia5vA=";
+    cargoHash = "sha256-c19MM99GLF9DkC9fFfuMfiNTGarDhK/iH4BXZDE7sDI=";
 
     doCheck = false;
 
