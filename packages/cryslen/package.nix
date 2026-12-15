@@ -18,16 +18,16 @@
 tsuki.rust.buildRustPackage {
 
     pname = "cryslen";
-    version = "0-unstable-2026-12-13";
+    version = "0-unstable-2026-12-14";
 
     src = fetchFromGitHub {
         owner = "MidAutumnMoon";
         repo = "cryslen";
-        rev = "953ec30f6fee4456a8c3e336e0567ed06058eabf";
-        hash = "sha256-yuwvG20isTsCNmVqUPi+j+24jyBBmKFDlVK5Z4i5ZKM=";
+        rev = "c612d3ed8d25d02a1febef2c8cafb2054a8ab154";
+        hash = "sha256-o7VP4HlnksgA4MKHld9OZfCtqqEMeFaJ5/9suXm8LXc=";
     };
 
-    cargoHash = "sha256-nW/aNVxnqvFV5dS4uRHis+Hny4ycufQtOqsan1NQNxg=";
+    cargoHash = "sha256-ywyJuW/BoHdLriAQQ4iIp6F5tY6INVahurc33Oyv2eU=";
 
     doCheck = false;
 
