@@ -24,6 +24,7 @@ const RELEASES_METADATA_URL: &str =
     "https://product-details.mozilla.org/1.0/firefox.json";
 const ARCHIVE_RELEASES_ORIGIN: &str =
     "https://archive.mozilla.org/pub/firefox/releases";
+const RELEASE_NOTES_ORIGIN: &str = "https://www.firefox.com";
 const LOCALE: &str = "en-US";
 const ARCHITECTURES: [&str; 2] = ["linux-x86_64", "linux-aarch64"];
 
@@ -51,7 +52,7 @@ fn compare_releases(
 pub fn check(package_dir_arg: Option<&Path>) -> Result<ExitCode> {
     let directory = package_dir(package_dir_arg, DEFAULT_PACKAGE_DIR)?;
     let pinned: Release = read_json(&directory.join("release.json"))?;
-    let upstream = fetch_upstream()?;
+    let upstream = fetch_upstream()?.release;
 
     match compare_releases(&pinned, &upstream)? {
         ReleaseStatus::UpToDate => {
@@ -86,7 +87,10 @@ pub fn update(package_dir_arg: Option<&Path>, force: bool) -> Result<()> {
     let pinned: Release = read_json(&release_path)?;
 
     eprintln!("Checking Mozilla Firefox release metadata...");
-    let upstream = fetch_upstream()?;
+    let Upstream {
+        release: upstream,
+        metadata,
+    } = fetch_upstream()?;
     let status = compare_releases(&pinned, &upstream)?;
 
     if !force {
@@ -118,6 +122,13 @@ pub fn update(package_dir_arg: Option<&Path>, force: bool) -> Result<()> {
         &upstream.label(),
         "checksums",
     );
+    let notes =
+        metadata.release_notes(&pinned.version, &upstream.version)?;
+    let description = if notes.is_empty() {
+        description
+    } else {
+        format!("{description}\n\nRelease notes:\n{}", notes.join("\n"))
+    };
     let changed = write_json_if_changed(&release_path, &upstream)?;
 
     if changed {
@@ -133,9 +144,15 @@ pub fn update(package_dir_arg: Option<&Path>, force: bool) -> Result<()> {
     Ok(())
 }
 
-fn fetch_upstream() -> Result<Release> {
+struct Upstream {
+    release: Release,
+    metadata: ProductDetails,
+}
+
+fn fetch_upstream() -> Result<Upstream> {
     let metadata_bytes = curl::get(RELEASES_METADATA_URL)?;
-    let version = select_latest_patched_version(&metadata_bytes)?;
+    let metadata = ProductDetails::parse(&metadata_bytes)?;
+    let version = metadata.latest_patched_version()?;
 
     let sums_url =
         format!("{ARCHIVE_RELEASES_ORIGIN}/{version}/SHA256SUMS");
@@ -144,7 +161,10 @@ fn fetch_upstream() -> Result<Release> {
         .with_context(|| format!("Invalid UTF-8 in {sums_url}"))?;
     let sources = parse_sha256sums(sums_text, &version)?;
 
-    Ok(Release { version, sources })
+    Ok(Upstream {
+        release: Release { version, sources },
+        metadata,
+    })
 }
 
 #[derive(Deserialize)]
@@ -158,30 +178,65 @@ struct ReleaseEntry {
     version: String,
 }
 
-fn select_latest_patched_version(raw: &[u8]) -> Result<String> {
-    let metadata: ProductDetails = serde_json::from_slice(raw)
-        .context("Failed to parse Mozilla Firefox release metadata")?;
+impl ProductDetails {
+    fn parse(raw: &[u8]) -> Result<Self> {
+        serde_json::from_slice(raw)
+            .context("Failed to parse Mozilla Firefox release metadata")
+    }
 
-    metadata
-        .releases
-        .iter()
-        .filter_map(|(release_key, entry)| {
+    fn released_versions(
+        &self,
+    ) -> impl Iterator<Item = (FirefoxVersion, &str)> {
+        self.releases.iter().filter_map(|(release_key, entry)| {
             if !matches!(entry.category.as_str(), "major" | "stability") {
                 return None;
             }
             // ESR entries use `category = "stability"` with a non-esr `version`
             // field, so matching the key excludes ESR releases.
-            if *release_key != format!("firefox-{}", entry.version) {
+            if release_key.strip_prefix("firefox-")
+                != Some(entry.version.as_str())
+            {
                 return None;
             }
             let parsed = FirefoxVersion::parse(&entry.version).ok()?;
-            parsed
-                .is_patched()
-                .then_some((parsed, entry.version.as_str()))
+            Some((parsed, entry.version.as_str()))
         })
-        .max_by_key(|&(parsed, _)| parsed)
-        .map(|(_, version)| version.to_owned())
-        .context("No patched Firefox release found in Mozilla metadata")
+    }
+
+    fn latest_patched_version(&self) -> Result<String> {
+        self.released_versions()
+            .filter(|(version, _)| version.is_patched())
+            .max_by_key(|(version, _)| *version)
+            .map(|(_, version)| version.to_owned())
+            .context(
+                "No patched Firefox release found in Mozilla metadata",
+            )
+    }
+
+    fn release_notes(
+        &self,
+        pinned_version: &str,
+        upstream_version: &str,
+    ) -> Result<Vec<String>> {
+        let pinned = FirefoxVersion::parse(pinned_version)?;
+        let upstream = FirefoxVersion::parse(upstream_version)?;
+        let mut versions: Vec<_> = self
+            .released_versions()
+            .filter(|(version, _)| {
+                *version > pinned && *version <= upstream
+            })
+            .collect();
+        versions.sort_unstable_by_key(|(version, _)| *version);
+        Ok(versions
+            .into_iter()
+            .map(|(_, version)| {
+                let url = format!(
+                    "{RELEASE_NOTES_ORIGIN}/{LOCALE}/firefox/{version}/releasenotes/"
+                );
+                format!("- [Firefox {version}]({url})")
+            })
+            .collect())
+    }
 }
 
 fn parse_sha256sums(raw: &str, version: &str) -> Result<Vec<Source>> {
@@ -296,10 +351,10 @@ impl Release {
 #[expect(clippy::unwrap_used, reason = "Tests")]
 mod tests {
     use super::FirefoxVersion;
+    use super::ProductDetails;
     use super::Release;
     use super::Source;
     use super::parse_sha256sums;
-    use super::select_latest_patched_version;
 
     const X86_64_HEX: &str =
         "9ea2b36e5d7e5d2b73893d632dee3a74a6d3f35216a2f609b938cb1a8f5f91e9";
@@ -345,8 +400,45 @@ mod tests {
             }
         }"#;
 
-        let selected = select_latest_patched_version(metadata).unwrap();
-        assert_eq!(selected, "161.0.1");
+        let metadata = ProductDetails::parse(metadata).unwrap();
+        assert_eq!(metadata.latest_patched_version().unwrap(), "161.0.1");
+    }
+
+    #[test]
+    fn lists_release_notes_between_pinned_and_upstream() {
+        let metadata = br#"{
+            "releases": {
+                "firefox-115.47.0esr": { "category": "stability", "version": "115.47.0" },
+                "firefox-161.0.1": { "category": "stability", "version": "161.0.1" },
+                "firefox-162.0": { "category": "major", "version": "162.0" },
+                "firefox-162.0.1": { "category": "stability", "version": "162.0.1" },
+                "firefox-162.0.2": { "category": "stability", "version": "162.0.2" },
+                "firefox-162.0.3": { "category": "stability", "version": "162.0.3" },
+                "firefox-163.0b1": { "category": "dev", "version": "163.0b1" }
+            }
+        }"#;
+        let metadata = ProductDetails::parse(metadata).unwrap();
+
+        assert_eq!(
+            metadata.release_notes("161.0.1", "162.0.3").unwrap(),
+            [
+                "- [Firefox 162.0](https://www.firefox.com/en-US/firefox/162.0/releasenotes/)".to_owned(),
+                "- [Firefox 162.0.1](https://www.firefox.com/en-US/firefox/162.0.1/releasenotes/)".to_owned(),
+                "- [Firefox 162.0.2](https://www.firefox.com/en-US/firefox/162.0.2/releasenotes/)".to_owned(),
+                "- [Firefox 162.0.3](https://www.firefox.com/en-US/firefox/162.0.3/releasenotes/)".to_owned(),
+            ]
+        );
+        assert_eq!(
+            metadata.release_notes("161.0.1", "162.0.1").unwrap(),
+            [
+                "- [Firefox 162.0](https://www.firefox.com/en-US/firefox/162.0/releasenotes/)".to_owned(),
+                "- [Firefox 162.0.1](https://www.firefox.com/en-US/firefox/162.0.1/releasenotes/)".to_owned(),
+            ]
+        );
+        assert_eq!(
+            metadata.release_notes("162.0.3", "162.0.3").unwrap(),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
