@@ -141,7 +141,7 @@
         # "general.smoothScroll.msdPhysics.enabled" = true;
         "general.smoothScroll.currentVelocityWeighting" = "0.1";
         "geo.enabled" = false;
-        "gfx.webrender.all" = true;
+        # "gfx.webrender.all" = true;
 
         "media.autoplay.default" = 5;
         "media.autoplay.blocking_policy" = 2;
