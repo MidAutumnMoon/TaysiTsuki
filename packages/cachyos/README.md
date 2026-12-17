@@ -17,14 +17,13 @@ Limitations? Yeah, quite a lot:
 
 The raw plan and the prototype: <https://github.com/MidAutumnMoon/use-cachyos-bin-kernel-on-nixos-prototype>
 
-`config.json` and `release.json` are generated (see below), don't edit them manually.
+`release.json` is generated (see below), don't edit it manually.
 
 ## Updating
 
 ```console
 nix run .#tsuki.pkg-updater -- cachyos check
 nix run .#tsuki.pkg-updater -- cachyos update
-nix run .#tsuki.pkg-updater -- cachyos gen-config CONFIG [-o OUTPUT]
 ```
 
 # Findings of what's missing in CachyOS stock kernel

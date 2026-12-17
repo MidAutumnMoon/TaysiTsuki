@@ -63,7 +63,7 @@ in rec {
         .default
         .override { nodejs_22 = final.nodejs; xclip = null; };
 
-    linuxCachyos = tsuki.cachyos.linuxPackages;
+    linuxCachyos = tsuki.cachyos;
 
     dnscrypt-proxy = tsuki.dnscrypt;
 

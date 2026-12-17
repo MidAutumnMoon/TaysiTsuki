@@ -80,6 +80,6 @@ runs:
       with:
         installCommand: "nix profile install .#cachix"
         name: "nuirrce"
-        pushFilter: '(NVIDIA.*\.run)'
+        pushFilter: '(NVIDIA.*\.run|linux-cachyos.*\.pkg\.tar\.zst)'
         skipAddingSubstituter: true
         authToken: ${{ inputs.cachix_token }}

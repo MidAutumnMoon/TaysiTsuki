@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::process::Command;
 
 use anyhow::Context as _;
@@ -12,13 +11,6 @@ pub fn get(url: &str) -> Result<Vec<u8>> {
     let mut command = base_command();
     command.arg("--").arg(url);
     run(&mut command, url)
-}
-
-pub fn download(url: &str, destination: &Path) -> Result<()> {
-    let mut command = base_command();
-    command.arg("--output").arg(destination).arg("--").arg(url);
-    run(&mut command, url)?;
-    Ok(())
 }
 
 pub fn head(url: &str) -> Result<()> {
@@ -65,12 +57,11 @@ mod tests {
     use tempfile::NamedTempFile;
     use tempfile::tempdir;
 
-    use super::download;
     use super::get;
     use super::head;
 
     #[test]
-    fn get_head_and_download_work_on_file_urls() {
+    fn get_and_head_work_on_file_urls() {
         let mut source = NamedTempFile::new().unwrap();
         let payload = b"hello pkg-updater via curl\n";
         source.write_all(payload).unwrap();
@@ -81,10 +72,6 @@ mod tests {
         head(&url).unwrap();
 
         let destination_dir = tempdir().unwrap();
-        let destination = destination_dir.path().join("downloaded.bin");
-        download(&url, &destination).unwrap();
-        assert_eq!(fs_err::read(&destination).unwrap(), payload);
-
         let missing = format!(
             "file://{}/missing-file",
             destination_dir.path().display()

@@ -1,10 +1,5 @@
-use fs_err::File;
 use std::collections::BTreeMap;
-use std::ffi::OsStr;
-use std::io;
 use std::io::Read;
-use std::io::Write as _;
-use std::path::Component;
 use std::path::Path;
 use std::process::ExitCode;
 use std::str;
@@ -15,30 +10,29 @@ use anyhow::bail;
 use anyhow::ensure;
 use serde::Deserialize;
 use serde::Serialize;
-use tempfile::NamedTempFile;
 
 use crate::STALE_EXIT_CODE;
 use crate::change_description;
-use crate::checksum::Checksum;
 use crate::curl;
 use crate::package_dir;
 use crate::read_json;
-use crate::render_json;
+use crate::sha256_hex_to_sri;
 use crate::write_json_if_changed;
 
 const PACKAGE_NAME: &str = "linux-cachyos";
 pub const DEFAULT_PACKAGE_DIR: &str = "packages/cachyos";
+const RELEASE_FILE: &str = "release.json";
 const REPOSITORY: &str = "cachyos-v3";
 const ARCHITECTURE: &str = "x86_64_v3";
 const MIRROR_ORIGIN: &str = "https://cdn77.cachyos.org";
-const MAX_ARCHIVE_METADATA_SIZE: u64 = 4 * 1024 * 1024;
+const MAX_METADATA_BYTES: u64 = 16 * 1024 * 1024;
 
 pub fn check(package_dir_arg: Option<&Path>) -> Result<ExitCode> {
     let directory = package_dir(package_dir_arg, DEFAULT_PACKAGE_DIR)?;
-    let pinned: Release = read_json(&directory.join("release.json"))?;
+    let pinned: Release = read_json(&directory.join(RELEASE_FILE))?;
     let upstream = fetch_upstream()?;
 
-    if pinned.matches_upstream(&upstream) {
+    if pinned == upstream {
         println!("{} is up to date.", upstream.label());
         Ok(ExitCode::SUCCESS)
     } else {
@@ -56,153 +50,99 @@ pub fn check(package_dir_arg: Option<&Path>) -> Result<ExitCode> {
 
 pub fn update(package_dir_arg: Option<&Path>, force: bool) -> Result<()> {
     let directory = package_dir(package_dir_arg, DEFAULT_PACKAGE_DIR)?;
-    let release_path = directory.join("release.json");
-    let config_path = directory.join("config.json");
+    let release_path = directory.join(RELEASE_FILE);
     let pinned: Release = read_json(&release_path)?;
 
-    eprintln!("Checking the {REPOSITORY} repository database...");
+    eprintln!("Checking the {REPOSITORY} repository...");
     let upstream = fetch_upstream()?;
-    if !force && pinned.matches_upstream(&upstream) {
+
+    if !force && pinned == upstream {
         eprintln!("{} is already up to date.", upstream.label());
         return Ok(());
     }
 
-    let description =
+    let change_summary =
         change_description(&pinned.label(), &upstream.label(), "package");
-    let (release, config) = resolve_release(upstream)?;
 
-    let config_changed = write_json_if_changed(&config_path, &config)?;
-    let release_changed = write_json_if_changed(&release_path, &release)?;
-
-    if config_changed || release_changed {
+    if write_json_if_changed(&release_path, &upstream)? {
         eprintln!(
-            "Pinned {} ({} config options, module directory {}).",
-            release.label(),
-            config.len(),
-            release.mod_dir_version,
+            "Pinned {} (module directory {}).",
+            upstream.label(),
+            upstream.mod_dir_version,
         );
-        println!("## CachyOS kernel\n\n{description}");
+        println!("## CachyOS kernel\n\n{change_summary}");
     } else {
         eprintln!(
             "Regenerated files are unchanged for {}.",
-            release.label()
+            upstream.label()
         );
     }
 
     Ok(())
 }
 
-pub fn generate_config(input: &Path, output: &Path) -> Result<()> {
-    let raw = if input == Path::new("-") {
-        let mut raw = Vec::new();
-        io::stdin()
-            .lock()
-            .read_to_end(&mut raw)
-            .context("Failed to read kernel config from standard input")?;
-        raw
-    } else {
-        fs_err::read(input)?
-    };
-    let config = parse_kernel_config(&raw)?;
-    let rendered = render_json(&config)?;
-
-    let output_name = if output == Path::new("-") {
-        io::stdout().lock().write_all(rendered.as_bytes()).context(
-            "Failed to write generated config to standard output",
-        )?;
-        "stdout".to_owned()
-    } else {
-        fs_err::write(output, rendered)?;
-        output.display().to_string()
-    };
-
-    eprintln!("Generated {} options -> {output_name}", config.len());
-    eprintln!("Input .config sha256: {}", Checksum::digest(&raw));
-    Ok(())
+fn fetch_upstream() -> Result<Release> {
+    let url = format!(
+        "{MIRROR_ORIGIN}/repo/{ARCHITECTURE}/{REPOSITORY}/{REPOSITORY}.files"
+    );
+    let bytes = curl::get(&url)?;
+    select_kernel(&bytes, &url)
 }
 
-struct UpstreamRelease {
-    version: String,
+#[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Release {
     package_version: String,
-    kernel: Package,
-    headers: Package,
+    mod_dir_version: String,
+    filename: String,
+    hash: String,
 }
 
-impl UpstreamRelease {
+impl Release {
     fn label(&self) -> String {
         format!("{PACKAGE_NAME} {}", self.package_version)
     }
 }
 
-/// Download the pacman repository database of the mirror, which describes
-/// exactly the packages the mirror currently serves, and select the pinned
-/// kernel and its headers from it.
-fn fetch_upstream() -> Result<UpstreamRelease> {
-    let url = format!(
-        "{MIRROR_ORIGIN}/repo/{ARCHITECTURE}/{REPOSITORY}/{REPOSITORY}.db"
-    );
-    let bytes = curl::get(&url)?;
-    let (kernel, headers) = select_kernel_and_headers(&bytes, &url)?;
-    ensure!(
-        kernel.version == headers.version,
-        "CachyOS kernel and headers versions differ: {} vs {}",
-        kernel.version,
-        headers.version
-    );
-
-    let package_version = kernel.version.clone();
-    let version = kernel_version(&package_version)?.to_owned();
-    let kernel = kernel.into_package()?;
-    let headers = headers.into_package()?;
-    Ok(UpstreamRelease {
-        version,
-        package_version,
-        kernel,
-        headers,
-    })
-}
-
-/// A package entry of the mirror's pacman repository database.
-#[derive(Debug)]
-struct RepoPackage {
+#[derive(Debug, Eq, PartialEq)]
+struct PackageDescription {
     name: String,
     version: String,
     architecture: String,
-    file_name: String,
-    checksum: Checksum,
+    filename: String,
+    hash: String,
 }
 
-impl RepoPackage {
-    fn into_package(self) -> Result<Package> {
-        ensure!(
-            self.architecture == ARCHITECTURE,
-            "The {REPOSITORY} repository lists architecture {} for {}, expected {ARCHITECTURE}",
-            self.architecture,
-            self.name
-        );
-        Ok(Package {
-            name: self.name,
-            url: format!(
-                "{MIRROR_ORIGIN}/repo/{ARCHITECTURE}/{REPOSITORY}/{}",
-                self.file_name
-            ),
-            hash: self.checksum.sri(),
-        })
+enum RepositoryEntry<'path> {
+    Description(&'path str),
+    Files(&'path str),
+}
+
+fn classify_repository_entry(path: &Path) -> Option<RepositoryEntry<'_>> {
+    let path_text = path.to_str()?;
+    let relative_path = path_text.strip_prefix("./").unwrap_or(path_text);
+    let (directory, entry_name) = relative_path.split_once('/')?;
+    if directory.is_empty() || directory == "." || directory == ".." {
+        return None;
+    }
+    match entry_name {
+        "desc" => Some(RepositoryEntry::Description(directory)),
+        "files" => Some(RepositoryEntry::Files(directory)),
+        _ => None,
     }
 }
 
-/// Select the pinned kernel and its headers from a pacman repository
-/// database.
-fn select_kernel_and_headers(
-    bytes: &[u8],
-    url: &str,
-) -> Result<(RepoPackage, RepoPackage)> {
-    let headers_name = format!("{PACKAGE_NAME}-headers");
+/// Select and validate the pinned kernel from a pacman `.files` archive.
+///
+/// `<dir>/files` typically precedes `<dir>/desc`, so candidate `files` entries are
+/// buffered by directory name and parsed once `PACKAGE_NAME` is matched.
+fn select_kernel(bytes: &[u8], url: &str) -> Result<Release> {
     let decoder = zstd::stream::read::Decoder::new(bytes)
         .with_context(|| format!("Failed to decompress {url}"))?;
     let mut archive = tar::Archive::new(decoder);
-    let mut kernel = None;
-    let mut headers = None;
+    let mut kernel_entry: Option<(String, PackageDescription)> = None;
+    let mut files_by_directory: BTreeMap<String, Vec<u8>> =
+        BTreeMap::new();
 
     for entry in archive.entries().with_context(|| {
         format!("Failed to read archive index from {url}")
@@ -214,58 +154,80 @@ fn select_kernel_and_headers(
             .path()
             .with_context(|| format!("Invalid path in {url}"))?
             .into_owned();
-        let parts = archive_components(&entry_path)?;
-        if !matches!(parts.as_slice(), [_, name] if *name == "desc") {
-            continue;
-        }
-        let raw = read_archive_metadata(&mut entry, &entry_path)?;
-        let package = parse_repo_desc(&raw).with_context(|| {
-            format!("Invalid {}", entry_path.display())
-        })?;
-        match package.name.as_str() {
-            PACKAGE_NAME => {
-                ensure!(
-                    kernel.is_none(),
-                    "Duplicate {PACKAGE_NAME} in {url}"
-                );
-                kernel = Some(package);
+        match classify_repository_entry(&entry_path) {
+            Some(RepositoryEntry::Description(directory)) => {
+                let metadata_bytes =
+                    read_archive_metadata(&mut entry, &entry_path)?;
+                let description =
+                    parse_package_description(&metadata_bytes)
+                        .with_context(|| {
+                            format!("Invalid {}", entry_path.display())
+                        })?;
+                if description.name == PACKAGE_NAME {
+                    ensure!(
+                        kernel_entry.is_none(),
+                        "Duplicate {PACKAGE_NAME} in {url}"
+                    );
+                    ensure!(
+                        description.architecture == ARCHITECTURE,
+                        "The {REPOSITORY} repository lists architecture {} for {}, expected {ARCHITECTURE}",
+                        description.architecture,
+                        description.name
+                    );
+                    kernel_entry =
+                        Some((directory.to_owned(), description));
+                }
             }
-            name if name == headers_name => {
+            Some(RepositoryEntry::Files(directory))
+                if directory.starts_with(PACKAGE_NAME) =>
+            {
+                let metadata_bytes =
+                    read_archive_metadata(&mut entry, &entry_path)?;
+                let previous = files_by_directory
+                    .insert(directory.to_owned(), metadata_bytes);
                 ensure!(
-                    headers.is_none(),
-                    "Duplicate {headers_name} in {url}"
+                    previous.is_none(),
+                    "Duplicate {} in {url}",
+                    entry_path.display()
                 );
-                headers = Some(package);
             }
             _ => (),
         }
     }
 
-    Ok((
-        kernel.with_context(|| {
-            format!(
-                "{PACKAGE_NAME} is missing from the {REPOSITORY} repository database"
-            )
-        })?,
-        headers.with_context(|| {
-            format!(
-                "{headers_name} is missing from the {REPOSITORY} repository database"
-            )
-        })?,
-    ))
+    let (kernel_directory, description) = kernel_entry.with_context(|| {
+        format!(
+            "{PACKAGE_NAME} is missing from the {REPOSITORY} repository database"
+        )
+    })?;
+    let files_bytes =
+        files_by_directory.remove(&kernel_directory).with_context(
+            || format!("Missing {kernel_directory}/files in {url}"),
+        )?;
+    let mod_dir_version = parse_module_directory(&files_bytes)
+        .with_context(|| {
+            format!("Invalid {kernel_directory}/files in {url}")
+        })?;
+
+    Ok(Release {
+        package_version: description.version,
+        mod_dir_version,
+        filename: description.filename,
+        hash: description.hash,
+    })
 }
 
-fn parse_repo_desc(raw: &[u8]) -> Result<RepoPackage> {
-    let text = str::from_utf8(raw)
+fn parse_package_description(bytes: &[u8]) -> Result<PackageDescription> {
+    let content = str::from_utf8(bytes)
         .context("Repository desc is not valid UTF-8")?
         .trim_end_matches('\n');
     let mut name = None;
     let mut version = None;
     let mut architecture = None;
-    let mut file_name = None;
+    let mut filename = None;
     let mut checksum = None;
 
-    for block in text.split("\n\n") {
+    for block in content.split("\n\n") {
         let Some((header, value)) = block.split_once('\n') else {
             continue;
         };
@@ -275,33 +237,53 @@ fn parse_repo_desc(raw: &[u8]) -> Result<RepoPackage> {
         else {
             bail!("Malformed field header {header:?} in repository desc");
         };
-        match field {
-            "ARCH" => assign_desc_field(&mut architecture, field, value)?,
-            "FILENAME" => assign_desc_field(&mut file_name, field, value)?,
-            "NAME" => assign_desc_field(&mut name, field, value)?,
-            "SHA256SUM" => assign_desc_field(&mut checksum, field, value)?,
-            "VERSION" => assign_desc_field(&mut version, field, value)?,
-            _ => (),
-        }
+        let target_field = match field {
+            "ARCH" => &mut architecture,
+            "FILENAME" => &mut filename,
+            "NAME" => &mut name,
+            "SHA256SUM" => &mut checksum,
+            "VERSION" => &mut version,
+            _ => continue,
+        };
+        assign_description_field(target_field, field, value)?;
     }
 
     let name = name.context("Repository desc has no %NAME%")?;
-    let checksum = checksum
-        .context("Repository desc has no %SHA256SUM%")?
-        .parse()
+    let checksum_hex =
+        checksum.context("Repository desc has no %SHA256SUM%")?;
+    let hash = sha256_hex_to_sri(&checksum_hex)
         .with_context(|| format!("Invalid %SHA256SUM% for {name}"))?;
-    Ok(RepoPackage {
+    Ok(PackageDescription {
         name,
-        checksum,
+        hash,
         version: version.context("Repository desc has no %VERSION%")?,
         architecture: architecture
             .context("Repository desc has no %ARCH%")?,
-        file_name: file_name
-            .context("Repository desc has no %FILENAME%")?,
+        filename: filename.context("Repository desc has no %FILENAME%")?,
     })
 }
 
-fn assign_desc_field(
+fn parse_module_directory(bytes: &[u8]) -> Result<String> {
+    let content = str::from_utf8(bytes)
+        .context("Repository files list is not valid UTF-8")?;
+    let mut module_directories = content.lines().filter_map(|line| {
+        let module_directory = line
+            .strip_prefix("usr/lib/modules/")?
+            .strip_suffix("/vmlinuz")?;
+        (!module_directory.is_empty() && !module_directory.contains('/'))
+            .then_some(module_directory)
+    });
+    let module_directory = module_directories.next().context(
+        "No usr/lib/modules/<ver>/vmlinuz in repository files list",
+    )?;
+    ensure!(
+        module_directories.next().is_none(),
+        "Multiple vmlinuz entries in repository files list"
+    );
+    Ok(module_directory.to_owned())
+}
+
+fn assign_description_field(
     slot: &mut Option<String>,
     field: &str,
     value: &str,
@@ -315,573 +297,112 @@ fn assign_desc_field(
     Ok(())
 }
 
-fn kernel_version(package_version: &str) -> Result<&str> {
-    let Some((version, _)) = package_version.split_once('-') else {
-        bail!("Invalid CachyOS package version {package_version:?}");
-    };
-    let mut parts = version.split('.');
-    for _ in 0..3 {
-        let part = parts.next().with_context(|| {
-            format!("Invalid CachyOS package version {package_version:?}")
-        })?;
-        ensure!(
-            !part.is_empty()
-                && part.bytes().all(|byte| byte.is_ascii_digit()),
-            "Invalid CachyOS package version {package_version:?}"
-        );
-    }
-    ensure!(
-        parts.next().is_none(),
-        "Invalid CachyOS package version {package_version:?}"
-    );
-    Ok(version)
-}
-
-#[derive(Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Release {
-    pname: String,
-    version: String,
-    package_version: String,
-    architecture: String,
-    mod_dir_version: String,
-    kernel: Package,
-    headers: Package,
-    config_hash: String,
-    #[serde(rename = "isLTS")]
-    is_lts: bool,
-    is_zen: bool,
-}
-
-#[derive(Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Package {
-    #[serde(rename = "packageName")]
-    name: String,
-    url: String,
-    hash: String,
-}
-
-impl Release {
-    fn matches_upstream(&self, upstream: &UpstreamRelease) -> bool {
-        self.pname == PACKAGE_NAME
-            && self.version == upstream.version
-            && self.package_version == upstream.package_version
-            && self.architecture == ARCHITECTURE
-            && self.kernel == upstream.kernel
-            && self.headers == upstream.headers
-            && !self.is_lts
-            && !self.is_zen
-    }
-
-    fn label(&self) -> String {
-        format!("{} {}", self.pname, self.package_version)
-    }
-}
-
-struct ArchiveContents {
-    module_dir: String,
-    config: Option<Vec<u8>>,
-    build_version: Option<String>,
-}
-
-fn resolve_release(
-    upstream: UpstreamRelease,
-) -> Result<(Release, BTreeMap<String, String>)> {
-    let kernel =
-        fetch_and_inspect(&upstream.kernel, &upstream.package_version)?;
-    let headers =
-        fetch_and_inspect(&upstream.headers, &upstream.package_version)?;
-
-    ensure!(
-        kernel.module_dir == headers.module_dir,
-        "Kernel and headers module directories differ: {:?} vs {:?}",
-        kernel.module_dir,
-        headers.module_dir
-    );
-    let build_version = headers
-        .build_version
-        .context("Headers package has no build/version")?;
-    ensure!(
-        build_version == kernel.module_dir,
-        "Headers build/version {build_version:?} does not match module directory {:?}",
-        kernel.module_dir
-    );
-
-    let raw_config = headers
-        .config
-        .context("Headers package has no build/.config")?;
-    let config = parse_kernel_config(&raw_config)
-        .context("Failed to parse the headers package .config")?;
-    let release = Release {
-        pname: PACKAGE_NAME.to_owned(),
-        version: upstream.version,
-        package_version: upstream.package_version,
-        architecture: ARCHITECTURE.to_owned(),
-        mod_dir_version: kernel.module_dir,
-        kernel: upstream.kernel,
-        headers: upstream.headers,
-        config_hash: Checksum::digest(&raw_config).to_string(),
-        is_lts: false,
-        is_zen: false,
-    };
-
-    Ok((release, config))
-}
-
-fn fetch_and_inspect(
-    package: &Package,
-    expected_version: &str,
-) -> Result<ArchiveContents> {
-    let temporary =
-        NamedTempFile::new().context("Failed to create download file")?;
-    eprintln!("Downloading {}", package.url);
-    curl::download(&package.url, temporary.path())?;
-
-    let actual = Checksum::digest_file(temporary.path())?;
-    let actual_sri = actual.sri();
-    ensure!(
-        actual_sri == package.hash,
-        "Checksum mismatch for {}: expected {}, got {actual_sri}",
-        package.url,
-        package.hash
-    );
-    eprintln!("Verified {actual}.");
-
-    inspect_archive(temporary.path(), &package.name, expected_version)
-        .with_context(|| format!("Invalid {} package", package.name))
-}
-
-fn inspect_archive(
-    path: &Path,
-    expected_name: &str,
-    expected_version: &str,
-) -> Result<ArchiveContents> {
-    let file = File::open(path)
-        .with_context(|| format!("Failed to open {expected_name}"))?;
-    let decoder =
-        zstd::stream::read::Decoder::new(file).with_context(|| {
-            format!("Failed to decompress {expected_name}")
-        })?;
-    let mut archive = tar::Archive::new(decoder);
-    let mut package_info = None;
-    let mut module_dir = None;
-    let mut config = None;
-    let mut build_version = None;
-
-    for entry in archive.entries().with_context(|| {
-        format!("Failed to read archive index from {expected_name}")
-    })? {
-        let mut entry = entry.with_context(|| {
-            format!("Failed to read an entry from {expected_name}")
-        })?;
-        let entry_path = entry
-            .path()
-            .with_context(|| format!("Invalid path in {expected_name}"))?
-            .into_owned();
-        let parts = archive_components(&entry_path)?;
-
-        match parts.as_slice() {
-            [name] if *name == ".PKGINFO" => {
-                ensure!(
-                    package_info.is_none(),
-                    "Duplicate .PKGINFO in {expected_name}"
-                );
-                package_info =
-                    Some(read_archive_metadata(&mut entry, &entry_path)?);
-            }
-            [usr, lib, modules, dir, rest @ ..]
-                if *usr == "usr"
-                    && *lib == "lib"
-                    && *modules == "modules"
-                    && !rest.is_empty() =>
-            {
-                let candidate_module_dir =
-                    dir.to_str().with_context(|| {
-                        format!(
-                            "Non-UTF-8 module directory in {expected_name}"
-                        )
-                    })?;
-                if let Some(module_dir) = &module_dir {
-                    ensure!(
-                        module_dir == candidate_module_dir,
-                        "Expected one module directory in {expected_name}, found {module_dir:?} and {candidate_module_dir:?}",
-                    );
-                } else {
-                    module_dir = Some(candidate_module_dir.to_owned());
-                }
-
-                if !entry.header().entry_type().is_file() {
-                    continue;
-                }
-                match rest {
-                    [build, name]
-                        if *build == "build" && *name == ".config" =>
-                    {
-                        ensure!(
-                            config.is_none(),
-                            "Duplicate headers .config in {expected_name}"
-                        );
-                        config = Some(read_archive_metadata(
-                            &mut entry,
-                            &entry_path,
-                        )?);
-                    }
-                    [build, name]
-                        if *build == "build" && *name == "version" =>
-                    {
-                        ensure!(
-                            build_version.is_none(),
-                            "Duplicate headers build/version in {expected_name}"
-                        );
-                        let raw = read_archive_metadata(
-                            &mut entry,
-                            &entry_path,
-                        )?;
-                        build_version = Some(
-                            String::from_utf8(raw)
-                                .with_context(|| {
-                                    format!(
-                                        "Non-UTF-8 {}",
-                                        entry_path.display()
-                                    )
-                                })?
-                                .trim()
-                                .to_owned(),
-                        );
-                    }
-                    _ => (),
-                }
-            }
-            _ => (),
-        }
-    }
-
-    let package_info = package_info
-        .with_context(|| format!("Missing .PKGINFO in {expected_name}"))?;
-    let (name, version) = parse_package_info(&package_info)?;
-    ensure!(
-        name == expected_name,
-        "Archive package is {name}, expected {expected_name}"
-    );
-    ensure!(
-        version == expected_version,
-        "Archive version is {version}, expected {expected_version}"
-    );
-
-    Ok(ArchiveContents {
-        module_dir: module_dir.with_context(|| {
-            format!("No module directory in {expected_name}")
-        })?,
-        config,
-        build_version,
-    })
-}
-
-fn read_archive_metadata<R>(
-    entry: &mut tar::Entry<'_, R>,
+fn read_archive_metadata<Reader>(
+    entry: &mut tar::Entry<'_, Reader>,
     path: &Path,
 ) -> Result<Vec<u8>>
 where
-    R: Read,
+    Reader: Read,
 {
     ensure!(
-        entry.size() <= MAX_ARCHIVE_METADATA_SIZE,
+        entry.size() <= MAX_METADATA_BYTES,
         "Archive metadata {} is unexpectedly large ({} bytes)",
         path.display(),
         entry.size()
     );
     let capacity = usize::try_from(entry.size())
         .context("Archive metadata size does not fit in memory")?;
-    let mut raw = Vec::with_capacity(capacity);
-    entry.read_to_end(&mut raw).with_context(|| {
+    let mut bytes = Vec::with_capacity(capacity);
+    entry.read_to_end(&mut bytes).with_context(|| {
         format!("Failed to read {} from archive", path.display())
     })?;
-    Ok(raw)
-}
-
-fn archive_components(path: &Path) -> Result<Vec<&OsStr>> {
-    let mut parts = Vec::new();
-    for component in path.components() {
-        match component {
-            Component::Normal(part) => parts.push(part),
-            Component::CurDir => (),
-            other @ (Component::Prefix(_)
-            | Component::RootDir
-            | Component::ParentDir) => {
-                bail!("Unsupported archive path component {other:?}")
-            }
-        }
-    }
-    Ok(parts)
-}
-
-fn parse_package_info(package_info: &[u8]) -> Result<(String, String)> {
-    let package_info = str::from_utf8(package_info)
-        .context("Package .PKGINFO is not valid UTF-8")?;
-    let mut name = None;
-    let mut version = None;
-
-    for line in package_info.lines() {
-        if let Some(value) = line.strip_prefix("pkgname = ") {
-            ensure!(name.is_none(), "Duplicate pkgname in .PKGINFO");
-            name = Some(value.to_owned());
-        }
-        if let Some(value) = line.strip_prefix("pkgver = ") {
-            ensure!(version.is_none(), "Duplicate pkgver in .PKGINFO");
-            version = Some(value.to_owned());
-        }
-    }
-
-    Ok((
-        name.context("Missing pkgname in .PKGINFO")?,
-        version.context("Missing pkgver in .PKGINFO")?,
-    ))
-}
-
-/// Extract enabled and explicitly-valued entries from a Linux kernel `.config`.
-///
-/// Disabled comment entries are deliberately absent: that matches the
-/// semantics of nixpkgs' `kernel.config.isDisabled` helper.
-fn parse_kernel_config(raw: &[u8]) -> Result<BTreeMap<String, String>> {
-    let text =
-        str::from_utf8(raw).context("Kernel config is not valid UTF-8")?;
-    let mut entries = BTreeMap::new();
-
-    for (index, line) in text.lines().enumerate() {
-        let line_number = index + 1;
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-
-        let (name, value) = line.split_once('=').with_context(|| {
-            format!(
-                "Unrecognized kernel config line {line_number}: {line:?}"
-            )
-        })?;
-        ensure!(
-            name.strip_prefix("CONFIG_").is_some_and(|suffix| {
-                !suffix.is_empty()
-                    && suffix.bytes().all(|byte| {
-                        byte.is_ascii_alphanumeric() || byte == b'_'
-                    })
-            }),
-            "Invalid kernel option on line {line_number}: {name:?}"
-        );
-        let previous = entries.insert(name.to_owned(), value.to_owned());
-        ensure!(
-            previous.is_none(),
-            "Duplicate kernel option on line {line_number}: {name}"
-        );
-    }
-
-    Ok(entries)
+    Ok(bytes)
 }
 
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "Tests")]
 mod tests {
-    use super::kernel_version;
-    use super::parse_kernel_config;
-    use super::parse_repo_desc;
-    use super::select_kernel_and_headers;
-    use crate::render_json;
+    use super::Release;
+    use super::select_kernel;
 
     const KERNEL_SHA256: &str =
         "30752798fc22ea3674be9acde965f63153a739bd93653998b29c90598931db7e";
+    const KERNEL_SRI: &str =
+        "sha256-MHUnmPwi6jZ0vprN6WX2MVOnOb2TZTmYspyQWYkx234=";
 
-    fn repo_desc(
+    fn package_description(
         name: &str,
-        file_name: &str,
-        arch: Option<&str>,
+        version: &str,
+        filename: &str,
     ) -> String {
-        let mut desc = format!(
-            "%FILENAME%\n{file_name}\n\n\
+        format!(
+            "%FILENAME%\n{filename}\n\n\
              %NAME%\n{name}\n\n\
-             %VERSION%\n7.2.3-1\n\n\
+             %VERSION%\n{version}\n\n\
              %PROVIDES%\nWIREGUARD-MODULE\nKSMBD-MODULE\n\n\
-             %SHA256SUM%\n{KERNEL_SHA256}\n\n"
-        );
-        if let Some(arch) = arch {
-            desc.push_str("%ARCH%\n");
-            desc.push_str(arch);
-            desc.push('\n');
-        }
-        desc
-    }
-
-    fn kernel_desc() -> String {
-        repo_desc(
-            "linux-cachyos",
-            "linux-cachyos-7.2.3-1-x86_64_v3.pkg.tar.zst",
-            Some("x86_64_v3"),
+             %SHA256SUM%\n{KERNEL_SHA256}\n\n\
+             %ARCH%\nx86_64_v3\n"
         )
     }
 
-    fn headers_desc() -> String {
-        repo_desc(
-            "linux-cachyos-headers",
-            "linux-cachyos-headers-7.2.3-1-x86_64_v3.pkg.tar.zst",
-            Some("x86_64_v3"),
-        )
-    }
-
-    fn database_bytes(entries: &[(&str, String)]) -> Vec<u8> {
+    fn repository_archive(entries: &[(&str, &str)]) -> Vec<u8> {
         let encoder =
             zstd::stream::write::Encoder::new(Vec::new(), 0).unwrap();
         let mut builder = tar::Builder::new(encoder);
-        for (directory, desc) in entries {
+        for (path, content) in entries {
             let mut header = tar::Header::new_gnu();
-            header.set_size(u64::try_from(desc.len()).unwrap());
+            header.set_size(u64::try_from(content.len()).unwrap());
             header.set_mode(0o644);
             header.set_cksum();
             builder
-                .append_data(
-                    &mut header,
-                    format!("{directory}/desc"),
-                    desc.as_bytes(),
-                )
+                .append_data(&mut header, path, content.as_bytes())
                 .unwrap();
         }
         builder.into_inner().unwrap().finish().unwrap()
     }
 
     #[test]
-    fn parses_repository_desc_fields() {
-        let package = parse_repo_desc(kernel_desc().as_bytes()).unwrap();
-
-        assert_eq!(package.name, "linux-cachyos");
-        assert_eq!(package.version, "7.2.3-1");
-        assert_eq!(package.architecture, "x86_64_v3");
-        assert_eq!(
-            package.file_name,
-            "linux-cachyos-7.2.3-1-x86_64_v3.pkg.tar.zst"
+    fn selects_kernel_from_files_archive() {
+        // Real pacman .files archives list `<dir>/files` before `<dir>/desc`.
+        let other_desc = package_description(
+            "some-other-pkg",
+            "1-1",
+            "some-other-pkg-1-1-x86_64_v3.pkg.tar.zst",
         );
-        assert_eq!(package.checksum.to_string(), KERNEL_SHA256);
-    }
-
-    #[test]
-    fn rejects_invalid_repository_descs() {
-        let multi_line_file_name = repo_desc(
+        let headers_desc = package_description(
+            "linux-cachyos-headers",
+            "7.3.8-1",
+            "linux-cachyos-headers-7.3.8-1-x86_64_v3.pkg.tar.zst",
+        );
+        let kernel_desc = package_description(
             "linux-cachyos",
-            "a.pkg.tar.zst\nb.pkg.tar.zst",
-            Some("x86_64_v3"),
+            "7.3.8-1",
+            "linux-cachyos-7.3.8-1-x86_64_v3.pkg.tar.zst",
         );
-        parse_repo_desc(multi_line_file_name.as_bytes()).unwrap_err();
+        let headers_files = "%FILES%\n\
+             usr/lib/modules/7.3.8-1-cachyos/build/.config\n";
+        let kernel_files = "%FILES%\n\
+             usr/\n\
+             usr/lib/modules/7.3.8-1-cachyos/modules.order\n\
+             usr/lib/modules/7.3.8-1-cachyos/vmlinuz\n";
 
-        let missing_arch =
-            repo_desc("linux-cachyos", "a.pkg.tar.zst", None);
-        parse_repo_desc(missing_arch.as_bytes()).unwrap_err();
-    }
-
-    #[test]
-    fn selects_kernel_and_headers_from_database() {
-        let bytes = database_bytes(&[
-            (
-                "some-other-pkg-1-1",
-                repo_desc(
-                    "some-other-pkg",
-                    "some-other-pkg-1-1-x86_64_v3.pkg.tar.zst",
-                    Some("x86_64_v3"),
-                ),
-            ),
-            ("linux-cachyos-7.2.3-1", kernel_desc()),
-            ("linux-cachyos-headers-7.2.3-1", headers_desc()),
+        let bytes = repository_archive(&[
+            ("some-other-pkg-1-1/desc", &other_desc),
+            ("linux-cachyos-headers-7.3.8-1/files", headers_files),
+            ("linux-cachyos-headers-7.3.8-1/desc", &headers_desc),
+            ("linux-cachyos-7.3.8-1/files", kernel_files),
+            ("linux-cachyos-7.3.8-1/desc", &kernel_desc),
         ]);
 
-        let (kernel, headers) =
-            select_kernel_and_headers(&bytes, "test://database").unwrap();
-
-        assert_eq!(kernel.name, "linux-cachyos");
-        assert_eq!(kernel.version, "7.2.3-1");
         assert_eq!(
-            kernel.file_name,
-            "linux-cachyos-7.2.3-1-x86_64_v3.pkg.tar.zst"
-        );
-        assert_eq!(headers.name, "linux-cachyos-headers");
-        assert_eq!(headers.version, "7.2.3-1");
-        assert_eq!(
-            headers.file_name,
-            "linux-cachyos-headers-7.2.3-1-x86_64_v3.pkg.tar.zst"
-        );
-    }
-
-    #[test]
-    fn rejects_duplicate_kernel_in_database() {
-        let bytes = database_bytes(&[
-            ("linux-cachyos-7.2.3-1", kernel_desc()),
-            ("linux-cachyos-7.2.4-1", kernel_desc()),
-            ("linux-cachyos-headers-7.2.3-1", headers_desc()),
-        ]);
-
-        select_kernel_and_headers(&bytes, "test://database").unwrap_err();
-    }
-
-    #[test]
-    fn rejects_missing_headers_in_database() {
-        let bytes =
-            database_bytes(&[("linux-cachyos-7.2.3-1", kernel_desc())]);
-
-        let error = select_kernel_and_headers(&bytes, "test://database")
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("linux-cachyos-headers"));
-    }
-
-    #[test]
-    fn derives_kernel_version_from_package_version() {
-        assert_eq!(kernel_version("7.2.3-1").unwrap(), "7.2.3");
-        kernel_version("7.2-1").unwrap_err();
-        kernel_version("7.2.3").unwrap_err();
-        kernel_version("7.2.3rc1-1").unwrap_err();
-    }
-
-    #[test]
-    fn parses_kernel_config_semantics() {
-        let config = parse_kernel_config(
-            b"# generated\n\
-              CONFIG_MODULES=y\n\
-              # CONFIG_UNUSED is not set\n\
-              CONFIG_EXPLICITLY_DISABLED=n\n\
-              CONFIG_COMMAND=\"echo ${HOME} \\\\ ok\"\n",
-        )
-        .unwrap();
-
-        assert_eq!(config.len(), 3);
-        assert_eq!(
-            render_json(&config).unwrap(),
-            concat!(
-                "{\n",
-                "  \"CONFIG_COMMAND\": \"\\\"echo ${HOME} \\\\\\\\ ok\\\"\",\n",
-                "  \"CONFIG_EXPLICITLY_DISABLED\": \"n\",\n",
-                "  \"CONFIG_MODULES\": \"y\"\n",
-                "}\n",
-            )
-        );
-    }
-
-    #[test]
-    fn rejects_duplicate_options() {
-        let error =
-            parse_kernel_config(b"CONFIG_MODULES=y\nCONFIG_MODULES=m\n")
-                .unwrap_err();
-
-        assert!(
-            error
-                .to_string()
-                .contains("Duplicate kernel option on line 2")
-        );
-    }
-
-    #[test]
-    fn rejects_malformed_lines() {
-        let error =
-            parse_kernel_config(b"CONFIG_MODULES y\n").unwrap_err();
-
-        assert!(
-            error
-                .to_string()
-                .contains("Unrecognized kernel config line 1")
+            select_kernel(&bytes, "test://files").unwrap(),
+            Release {
+                package_version: "7.3.8-1".to_owned(),
+                mod_dir_version: "7.3.8-1-cachyos".to_owned(),
+                filename: "linux-cachyos-7.3.8-1-x86_64_v3.pkg.tar.zst"
+                    .to_owned(),
+                hash: KERNEL_SRI.to_owned(),
+            }
         );
     }
 }

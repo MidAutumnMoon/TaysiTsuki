@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::ExitCode;
 use std::str;
-use std::str::FromStr as _;
 
 use anyhow::Context as _;
 use anyhow::Result;
@@ -12,10 +11,10 @@ use serde::Serialize;
 
 use crate::STALE_EXIT_CODE;
 use crate::change_description;
-use crate::checksum::Checksum;
 use crate::curl;
 use crate::package_dir;
 use crate::read_json;
+use crate::sha256_hex_to_sri;
 use crate::write_json_if_changed;
 
 const PACKAGE_NAME: &str = "firefox-bin";
@@ -263,13 +262,13 @@ fn parse_sha256sums(raw: &str, version: &str) -> Result<Vec<Source>> {
                     slot.is_none(),
                     "Duplicate SHA256SUMS entry for {expected_path}"
                 );
-                let checksum = Checksum::from_str(digest_hex)
-                    .with_context(|| {
+                let sha256 =
+                    sha256_hex_to_sri(digest_hex).with_context(|| {
                         format!(
                             "Invalid SHA256 digest for {expected_path}"
                         )
                     })?;
-                *slot = Some(checksum.sri());
+                *slot = Some(sha256);
             }
         }
     }

@@ -5,6 +5,7 @@ use std::process::ExitCode;
 
 use anyhow::Context as _;
 use anyhow::Result;
+use anyhow::bail;
 use anyhow::ensure;
 use ino_cli as cli;
 use ino_cli::Command;
@@ -13,7 +14,6 @@ use serde::de::DeserializeOwned;
 use tracing::debug;
 
 mod cachyos;
-mod checksum;
 mod curl;
 mod firefox;
 mod package;
@@ -30,10 +30,6 @@ enum App {
     CachyosUpdate {
         package_dir: Option<PathBuf>,
         force: bool,
-    },
-    CachyosGenConfig {
-        input: PathBuf,
-        output: PathBuf,
     },
     FirefoxCheck {
         package_dir: Option<PathBuf>,
@@ -84,27 +80,16 @@ fn cli() -> Command<App> {
                 })),
             Command::new("update")
                 .about(
-                    "Download and pin the current CachyOS kernel and headers.",
+                    "Pin the current CachyOS kernel from the repository database.",
                 )
                 .parser(cli::fields!(App::CachyosUpdate {
                     package_dir: package_dir_option(
                         cachyos::DEFAULT_PACKAGE_DIR,
                     ),
                     force: cli::flag("force").help(
-                        "Regenerate the pin even when upstream metadata \
+                        "Regenerate release.json even when upstream metadata \
                          is unchanged.",
                     ),
-                })),
-            Command::new("gen-config")
-                .about("Convert a Linux kernel `.config` to a JSON object.")
-                .parser(cli::fields!(App::CachyosGenConfig {
-                    input: cli::positional::<PathBuf>("CONFIG")
-                        .help(
-                            "Kernel .config path, or - for standard input.",
-                        ),
-                    output: cli::option::<PathBuf>(('o', "output"), "OUTPUT")
-                        .default(PathBuf::from("-"))
-                        .help("Output path, or - for standard output."),
                 })),
         ]));
 
@@ -161,10 +146,6 @@ fn main() -> Result<ExitCode> {
             cachyos::update(package_dir.as_deref(), force)?;
             Ok(ExitCode::SUCCESS)
         }
-        App::CachyosGenConfig { input, output } => {
-            cachyos::generate_config(&input, &output)?;
-            Ok(ExitCode::SUCCESS)
-        }
         App::FirefoxCheck { package_dir } => {
             firefox::check(package_dir.as_deref())
         }
@@ -200,21 +181,13 @@ where
         .with_context(|| format!("Failed to parse {}", path.display()))
 }
 
-fn render_json<T>(value: &T) -> Result<String>
-where
-    T: Serialize,
-{
-    let mut output = serde_json::to_string_pretty(value)
-        .context("Failed to serialize JSON")?;
-    output.push('\n');
-    Ok(output)
-}
-
 fn write_json_if_changed<T>(path: &Path, value: &T) -> Result<bool>
 where
     T: Serialize,
 {
-    let content = render_json(value)?;
+    let mut content = serde_json::to_string_pretty(value)
+        .context("Failed to serialize JSON")?;
+    content.push('\n');
     if fs_err::read(path)
         .is_ok_and(|current| current == content.as_bytes())
     {
@@ -222,6 +195,38 @@ where
     }
     fs_err::write(path, content)?;
     Ok(true)
+}
+
+fn sha256_hex_to_sri(hex: &str) -> Result<String> {
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD as BASE64;
+
+    const SHA256_DIGEST_BYTES: usize = 32;
+    const SHA256_HEX_LEN: usize = SHA256_DIGEST_BYTES * 2;
+
+    ensure!(
+        hex.len() == SHA256_HEX_LEN,
+        "Expected {SHA256_HEX_LEN} hexadecimal characters, got {}",
+        hex.len()
+    );
+    let mut digest = [0_u8; SHA256_DIGEST_BYTES];
+    let (hex_pairs, _) = hex.as_bytes().as_chunks::<2>();
+    for (byte, &[high_nibble, low_nibble]) in
+        digest.iter_mut().zip(hex_pairs)
+    {
+        *byte = (hex_nibble(high_nibble, hex)? << 4)
+            | hex_nibble(low_nibble, hex)?;
+    }
+    Ok(format!("sha256-{}", BASE64.encode(digest)))
+}
+
+fn hex_nibble(ascii_hex: u8, hex: &str) -> Result<u8> {
+    match ascii_hex {
+        b'0'..=b'9' => Ok(ascii_hex - b'0'),
+        b'a'..=b'f' => Ok(ascii_hex - b'a' + 10),
+        b'A'..=b'F' => Ok(ascii_hex - b'A' + 10),
+        _ => bail!("Invalid hexadecimal checksum {hex:?}"),
+    }
 }
 
 fn change_description(old: &str, new: &str, reason: &str) -> String {
@@ -261,6 +266,18 @@ mod tests {
     use tempfile::tempdir;
 
     use super::find_repo_root;
+    use super::sha256_hex_to_sri;
+
+    #[test]
+    fn converts_hex_checksum_to_nix_sri() {
+        assert_eq!(
+            sha256_hex_to_sri(
+                "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            )
+            .unwrap(),
+            "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+        );
+    }
 
     #[test]
     fn finds_repo_root_from_nested_directories() {
