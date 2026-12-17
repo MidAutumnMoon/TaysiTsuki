@@ -26,10 +26,7 @@ Run the passes in order. Accept each result before using it as the next pass's i
 | 3    | New            | `prune-comments-and-docs`                  |
 | 4    | New, read-only | Blind review of the combined result        |
 
-In addition to the skill's rules, tell your teammates to also do these:
-
-- For the `prune-comments-and-docs`, let the teammate lean towards "delete" rather than keep. And for any written document besides code: 1. MUST delete legacy/outdated narratives, i.e. the document is not operation monologue. 2. MUST delete implementation details that only matter to the code. Document should be pointer of the general direction. Don't narrate the codes.
-- For the reviewer, it shouldn't suggest adding back deleted narratives.
+Tell the blind reviewer to avoid suggesting that deleted narration be added back.
 
 Report conflicts between the language guide and established repository style. Do not reformat unrelated code.
 
