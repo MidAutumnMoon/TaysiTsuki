@@ -3,12 +3,12 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
 
+use anstyle::AnsiColor;
+use anstyle::Style;
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::ensure;
 use ino_cli as cli;
-use ino_color::ceprintln;
-use ino_color::fg::Yellow;
 use ino_iter::InoIter as _;
 use localbinbox::collect_read_dir;
 
@@ -17,6 +17,7 @@ const SEVEN_ZIP: &str = match option_env!("CFG_7Z_PATH") {
     None => "7zz",
 };
 const BACKUP_DIR_NAME: &str = ".backup";
+const WARN_STYLE: Style = AnsiColor::Yellow.on_default();
 
 #[derive(Debug)]
 struct CliOpts {
@@ -82,9 +83,14 @@ fn main() -> Result<()> {
         })?;
 
         if no_par {
-            ceprintln!(Yellow, "Skipping par2archive");
+            anstream::eprintln!(
+                "{WARN_STYLE}Skipping par2archive{WARN_STYLE:#}"
+            );
         } else {
-            ceprintln!(Yellow, ",par {}", target.archive.display());
+            anstream::eprintln!(
+                "{WARN_STYLE},par {}{WARN_STYLE:#}",
+                target.archive.display()
+            );
             run(Command::new(",par").arg(&target.archive), ",par")?;
         }
     }
@@ -92,9 +98,8 @@ fn main() -> Result<()> {
     // Only delete sources after every archive has passed its test.
     if !keep_source {
         for target in &targets {
-            ceprintln!(
-                Yellow,
-                "Deleting source dir {}",
+            anstream::eprintln!(
+                "{WARN_STYLE}Deleting source dir {}{WARN_STYLE:#}",
                 target.dir.display()
             );
             fs_err::remove_dir_all(&target.dir)?;
@@ -106,7 +111,9 @@ fn main() -> Result<()> {
 
 fn resolve_targets(cwd: &Path, inputs: &[PathBuf]) -> Result<Vec<Target>> {
     let dirs: Vec<PathBuf> = if inputs.is_empty() {
-        ceprintln!(Yellow, "No inputs, glob CWD for directories");
+        anstream::eprintln!(
+            "{WARN_STYLE}No inputs, glob CWD for directories{WARN_STYLE:#}"
+        );
         collect_read_dir(cwd)?
             .into_iter()
             .select(|path| path.is_dir())
@@ -158,7 +165,10 @@ fn create_verified_archive(target: &Target, quick: bool) -> Result<()> {
         ]
     };
 
-    ceprintln!(Yellow, "Archiving {}", target.dir.display());
+    anstream::eprintln!(
+        "{WARN_STYLE}Archiving {}{WARN_STYLE:#}",
+        target.dir.display()
+    );
     // 7z manual somehow is really tedious to find,
     // <https://7zip.bugaco.com/7zip/MANUAL/cmdline/syntax.htm> is a more
     // complete manual
@@ -177,7 +187,10 @@ fn create_verified_archive(target: &Target, quick: bool) -> Result<()> {
         "7z",
     )?;
 
-    ceprintln!(Yellow, "Testing {}", target.archive.display());
+    anstream::eprintln!(
+        "{WARN_STYLE}Testing {}{WARN_STYLE:#}",
+        target.archive.display()
+    );
     run(
         Command::new(SEVEN_ZIP)
             // t: test archive integrity

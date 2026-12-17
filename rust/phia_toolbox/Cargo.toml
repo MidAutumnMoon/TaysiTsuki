@@ -7,8 +7,9 @@ rust-version.workspace = true
 [lib]
 
 [dependencies]
+anstream.workspace = true
+anstyle.workspace = true
 anyhow.workspace = true
-ino_color = "5.0.0"
 strum = { version = "0.28.0", features = ["derive"] }
 
 [lints]

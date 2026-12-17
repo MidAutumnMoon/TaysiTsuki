@@ -3,18 +3,19 @@ use std::process::Command;
 use std::str::FromStr as _;
 use std::sync::LazyLock;
 
+use anstyle::AnsiColor;
+use anstyle::Style;
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
-use ino_color::ceprintln;
-use ino_color::fg::Blue;
-use ino_color::fg::Yellow;
 use strum::EnumString;
 
 // TODO: avoid hardcoded name
 const REMOTE: &str = "Box";
 const SUBDIR: &str = "Pool";
+const INFO_STYLE: Style = AnsiColor::Blue.on_default();
+const WARN_STYLE: Style = AnsiColor::Yellow.on_default();
 
 static LOCAL_DIR: LazyLock<PathBuf> =
     LazyLock::new(|| PathBuf::from("/srv/pool"));
@@ -67,9 +68,8 @@ fn main() -> Result<()> {
             .to_owned();
         let remote_dir = format!("{remote}{SUBDIR}/");
 
-        ceprintln!(
-            Yellow,
-            r#"Ensure remote subdir "{}" exists"#,
+        anstream::eprintln!(
+            r#"{WARN_STYLE}Ensure remote subdir "{}" exists{WARN_STYLE:#}"#,
             remote_dir
         );
         Command::new("rclone")
@@ -83,9 +83,8 @@ fn main() -> Result<()> {
         }
     };
 
-    ceprintln!(
-        Blue,
-        r#"Syncing "{}" to "{}". Opts: "{:?}""#,
+    anstream::eprintln!(
+        r#"{INFO_STYLE}Syncing "{}" to "{}". Opts: "{:?}"{INFO_STYLE:#}"#,
         sync_opts[0],
         sync_opts[1],
         extra_args

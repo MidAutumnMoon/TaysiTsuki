@@ -10,10 +10,12 @@ edition = "2024"
 rust-version = "1.100.0"
 
 [workspace.dependencies]
+anstream = "1.0.1"
+anstyle = "1.0.15"
 anyhow = "1.0.100"
 eros = { version = "0", default-features = false, features = ["context", "location"] }
 fs-err = "3.3.2"
-ino_cli = "0.3.0"
+ino_cli = "0.4.1"
 niri-ipc = "=26.4.0"
 
 [profile.release]

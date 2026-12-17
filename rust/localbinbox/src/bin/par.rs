@@ -5,25 +5,28 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
 
+use anstyle::AnsiColor;
+use anstyle::Style;
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
-use ino_color::ceprintln;
-use ino_color::fg::Blue;
-use ino_color::fg::Yellow;
 use ino_iter::InoIter as _;
 use itertools::Itertools as _;
 use localbinbox::collect_read_dir;
 
 const CFG_PAR2: Option<&str> = option_env!("CFG_PAR2");
+const INFO_STYLE: Style = AnsiColor::Blue.on_default();
+const WARN_STYLE: Style = AnsiColor::Yellow.on_default();
 
 fn main() -> Result<()> {
     let cwd = current_dir().context("Failed to get CWD")?;
     let args = env::args().skip(1).collect_vec();
 
     let paths = if args.is_empty() {
-        ceprintln!(Yellow, "No files, read current dir");
+        anstream::eprintln!(
+            "{WARN_STYLE}No files, read current dir{WARN_STYLE:#}"
+        );
         collect_read_dir(&cwd)?
     } else {
         args.iter()
@@ -68,10 +71,12 @@ impl Input {
     fn parse(path: PathBuf) -> Result<Self> {
         ensure!(path.is_absolute(), "{} is not absolute", path.display());
         if path.is_file() {
-            ceprintln!(Yellow, "File mode");
+            anstream::eprintln!("{WARN_STYLE}File mode{WARN_STYLE:#}");
             Ok(Self::File(path))
         } else if path.is_dir() {
-            ceprintln!(Yellow, "Directory mode");
+            anstream::eprintln!(
+                "{WARN_STYLE}Directory mode{WARN_STYLE:#}"
+            );
             Ok(Self::Dir(path))
         } else {
             bail!("{} is neither file nor dir", path.display())
@@ -131,7 +136,10 @@ impl SrcFile {
 /// Generate one `<name>.par2` recovery volume per source file.
 fn par2(input: &Input) -> Result<()> {
     let src_files = input.src_files()?;
-    ceprintln!(Yellow, "Par2archive for {}", input.path().display());
+    anstream::eprintln!(
+        "{WARN_STYLE}Par2archive for {}{WARN_STYLE:#}",
+        input.path().display()
+    );
     for src in &src_files {
         create_par2_volume(src)?;
     }
@@ -140,7 +148,9 @@ fn par2(input: &Input) -> Result<()> {
 
 fn create_par2_volume(src: &SrcFile) -> Result<()> {
     let SrcFile { parent, name } = src;
-    ceprintln!(Blue, "Par2archive file {name}");
+    anstream::eprintln!(
+        "{INFO_STYLE}Par2archive file {name}{INFO_STYLE:#}"
+    );
     let index_name = format!("{name}.par2");
     let index = parent.join(&index_name);
 

@@ -7,10 +7,11 @@ rust-version.workspace = true
 [lib]
 
 [dependencies]
+anstream.workspace = true
+anstyle.workspace = true
 anyhow.workspace = true
 fs-err.workspace = true
 ino_cli.workspace = true
-ino_color = "5.0.0"
 ino_iter = "0.2.0"
 itertools = "0.16.0"
 niri-ipc.workspace = true
