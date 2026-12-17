@@ -1,7 +1,6 @@
 ---
 name: untangle
 description: "Check a module or crate for twisted logic, reversed dependencies, duplicate paths, or hollow abstractions. Research and propose how to simplify it."
-disable-model-invocation: true
 ---
 
 Help me check the target code. Are there twisted, awkward, or reversed dependencies and logics? If there are, I'd imagine they can be rewritten to simplify the code.
