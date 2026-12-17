@@ -6,9 +6,6 @@
         ./options.nix
     ];
 
-    almanac.tsukiObservatory =
-        "${config.users.users.teapot.home}/TaysiTsuki";
-
     almanac.pubkeys = lib.importJSON ./pubkeys.json;
 
     almanac.machines = {

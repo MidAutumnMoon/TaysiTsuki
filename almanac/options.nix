@@ -105,15 +105,6 @@ in
             } );
     };
 
-    tsukiObservatory = mkOption {
-        type = types.path;
-        readOnly = true;
-        description = ''
-            Absolute path to this flake placed under homedir.
-            NOT the path in /nix/store
-        '';
-    };
-
     utils = mkOption {
         type = with types; attrsOf anything;
         readOnly = true;
