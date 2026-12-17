@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, pkgs, almanac, ... }:
 
 {
 
@@ -23,7 +23,7 @@
         # better come up with another way to handle samba share
         # filesystem permission ...
         extraGroups = [ "wheel" ];
-        openssh.authorizedKeys.keys = [ config.almanac.pubkeys.teapot ];
+        openssh.authorizedKeys.keys = [ almanac.keys.teapot ];
     };
 
     fonts.fontconfig.enable = false;

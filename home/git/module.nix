@@ -1,4 +1,4 @@
-{ lib, nixosCfg, pkgs, ... }:
+{ lib, nixosCfg, pkgs, almanac, ... }:
 
 # Excellent material for configuring git:
 # https://blog.gitbutler.com/how-git-core-devs-configure-git/
@@ -10,7 +10,7 @@ let
     ;
 
     allowedSigners = writeText "git-allowed-signers" ''
-        me@418.im ${nixosCfg.almanac.pubkeys.teapot}
+        me@418.im ${almanac.keys.teapot}
     '';
 
     deltaThemes = pkgs.runCommand "delta-themes.gitconfig" { } ''

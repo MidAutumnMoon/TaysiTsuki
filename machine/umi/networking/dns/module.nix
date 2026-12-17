@@ -1,35 +1,18 @@
-{ lib, config, pkgs, ... }:
+{ lib, pkgs, almanac, ... }:
 
 let
 
-    umi = config.almanac.machines.umi;
-    umiFqdn = with config.almanac.domains; "${umi.hostname}.${im_418}";
+    tailscaleMagicDns = "100.100.100.100";
 
     cloakRules =
-        let
-            localApps = with config.almanac.apps; homelab // tailnet;
-            line = app: addr: "=${app.fqdn} ${addr}";
-            # umi-aliased apps carry umi's addresses directly:
-            # upstream resolvers cannot see umi's names
-            appLines = app:
-                if app.cname == umiFqdn then
-                    map (line app) [ umi.static_ip umi.static_ip6 ]
-                else
-                    lib.optional (app.ip != null) (line app app.ip)
-                    ++ lib.optional (app.ip6 != null) (line app app.ip6);
-            machineLines =
-                map (ip: "=${umiFqdn} ${ip}") [ umi.static_ip umi.static_ip6 ];
-            lines = machineLines ++ (
-                localApps
-                |> lib.attrValues
-                |> map appLines
-                |> lib.concatLists);
-        in pkgs.writeText "cloaking-rules" ''
-            ${lib.join "\n" lines}
-        '';
+        almanac.privateDnsRecords
+        |> lib.mapAttrsToList (fqdn: addresses: map (address: "=${fqdn} ${address}") addresses)
+        |> lib.concatLists
+        |> lib.join "\n"
+        |> (body: pkgs.writeText "cloaking-rules" "${body}\n");
 
     forwardingRules = pkgs.writeText "forwarding-rules" ''
-        ${config.almanac.domains.tailnet} 100.100.100.100
+        ${almanac.zones.tailnet} ${tailscaleMagicDns}
     '';
 
 in

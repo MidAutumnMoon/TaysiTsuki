@@ -75,13 +75,15 @@
             ];
         };
 
+        almanac = import ./almanac.nix { inherit lib; };
+
     in {
 
         /*
          * My cute lib
          */
 
-        inherit lib flakes;
+        inherit lib flakes almanac;
 
         /*
          * Overlays & packages
@@ -103,14 +105,13 @@
                 with flakes; [
                     sops-nix.nixosModules.default
                     preservation.nixosModules.default
-                    ./almanac/module.nix
                 ]
                 ++ (lib.listAllModules ./nixos)
                 ++ (lib.listAllModules ./sops);
             nixos = lib.brewOS {
                 inherit pkgsBrew modules;
                 arguments = {
-                    inherit flakes;
+                    inherit flakes almanac;
                     repoRoot = ./.;
                 };
             };

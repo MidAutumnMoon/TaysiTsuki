@@ -1,8 +1,9 @@
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, almanac, ... }:
 
 let
 
-    inherit (config.almanac) ports apps;
+    port = 9101;
+    fqdn = "peerban.${almanac.zones.im418}";
 
     addr = "127.0.0.1";
 
@@ -26,7 +27,7 @@ in
                 -XX:+UseStringDeduplication \
                 -Dpbh.release="nixos" \
                 -Dpbh.serverAddress="${addr}" \
-                -Dpbh.port="${toString ports.peerbanhelper}" \
+                -Dpbh.port="${toString port}" \
                 -Dpbh.logsdir="$LOGS_DIRECTORY" \
                 -Dpbh.configdir="$STATE_DIRECTORY/config" \
                 -Dpbh.datadir="$STATE_DIRECTORY/data" \
@@ -47,11 +48,8 @@ in
         environment = config.networking.proxy.envVars;
     };
 
-    services.caddy.virtualHosts."im_418".extraConfig = ''
-        @peerban host ${apps.homelab.peerban.fqdn}
-        handle @peerban {
-            reverse_proxy http://${addr}:${toString ports.peerbanhelper}
-        }
+    services.caddy.routes.${fqdn} = ''
+        reverse_proxy http://${addr}:${toString port}
     '';
 
 }

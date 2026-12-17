@@ -1,12 +1,10 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, almanac, ... }:
 
 let
 
-    inherit (config) almanac;
+    ports = almanac.ports.umi;
 
-    inherit (almanac) ports apps;
-
-    fqdn = apps.homelab.magpie.fqdn;
+    fqdn = almanac.sites.magpie.fqdn;
 
     stateDir = "/var/lib/magpie";
 
@@ -110,11 +108,8 @@ in
         };
     };
 
-    services.caddy.virtualHosts."im_418".extraConfig = ''
-        @magpie host ${fqdn}
-        handle @magpie {
-            reverse_proxy http://${webAddr}
-        }
+    services.caddy.routes.${fqdn} = ''
+        reverse_proxy http://${webAddr}
     '';
 
 }

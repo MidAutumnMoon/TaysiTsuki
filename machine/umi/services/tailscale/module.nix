@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ almanac, ... }:
 
 {
 
@@ -6,7 +6,7 @@
         enable = true;
         openFirewall = true;
         useRoutingFeatures = "server";
-        extraSetFlags = with config.almanac.network; [
+        extraSetFlags = with almanac.cidrs; [
             "--advertise-exit-node=false"
             "--advertise-routes=${lan4},${lan6}"
             "--accept-dns=false"

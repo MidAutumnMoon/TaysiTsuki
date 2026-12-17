@@ -1,14 +1,8 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, almanac, ... }:
 
 let
 
-    inherit (config.almanac)
-        apps
-        domains
-        machines
-        network
-        ports
-    ;
+    inherit (almanac) zones cidrs;
 
     policy = {
         log = {
@@ -46,8 +40,8 @@ let
                 }
                 {
                     domain_suffix = [
-                        domains.tailnet
-                        domains.im_418
+                        zones.tailnet
+                        zones.im418
                     ];
                     server = "ts-dns";
                 }
@@ -83,8 +77,8 @@ let
             {
                 type = "socks";
                 tag = "home-proxy";
-                server = machines.umi.static_ip;
-                server_port = ports.proxy;
+                server = almanac.hosts.umi.ipv4;
+                server_port = almanac.ports.umi.proxy;
                 udp_over_tcp = true;
                 detour = "ts-ep";
             }
@@ -102,10 +96,10 @@ let
                 }
                 {
                     ip_cidr = [
-                        network.tailnet4
-                        network.tailnet6
-                        network.lan4
-                        network.lan6
+                        cidrs.tailnet4
+                        cidrs.tailnet6
+                        cidrs.lan4
+                        cidrs.lan6
                     ];
                     outbound = "ts-ep";
                 }
@@ -158,16 +152,14 @@ in {
             ${lib.getExe pkgs.tsuki.sing-box} check --config "$out"
         '';
 
-    services.caddy.virtualHosts."im_418".extraConfig = ''
-        @proxy_profile {
-            host ${apps.homelab.proxy.fqdn}
-            client_ip private_ranges ${network.tailnet4}
-            path /sfi.json
-        }
-        handle @proxy_profile {
+    services.caddy.routes.${almanac.sites.proxy.fqdn} = ''
+        handle /sfi.json {
             root * ${sfiWebroot}
             header Content-Type "application/json; charset=utf-8"
             file_server
+        }
+        handle {
+            respond 404
         }
     '';
 

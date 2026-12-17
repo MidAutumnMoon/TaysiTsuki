@@ -1,4 +1,4 @@
-{ lib, config, pkgs, ... }:
+{ lib, config, pkgs, almanac, ... }:
 
 {
 
@@ -29,7 +29,7 @@
         ];
         uid = 1000;
         password = "Moon";
-        openssh.authorizedKeys.keys = [ config.almanac.pubkeys.teapot ];
+        openssh.authorizedKeys.keys = [ almanac.keys.teapot ];
         lny = { imports = lib.listAllModules ../../home; };
     };
 

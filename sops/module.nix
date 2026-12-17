@@ -1,16 +1,11 @@
-{ config, lib, ... }:
+{ config, lib, almanac, ... }:
 
 let
 
-    for = machines:
-        map (m: m.hostname) machines
-        |> (ms: lib.mkIf (
-            lib.elem config.networking.hostName ms
-        ));
-
-    inherit (config.almanac)
-        machines
-    ;
+    for = hostNames:
+        assert lib.assertMsg (lib.all (hostName: almanac.hosts ? ${hostName}) hostNames)
+            "sops: unknown host in ${builtins.toJSON hostNames}";
+        lib.mkIf (lib.elem config.networking.hostName hostNames);
 
     teapot = config.users.users.teapot.name;
 
@@ -22,22 +17,22 @@ lib.mkMerge [
         sops.age.keyFile = "/var/lib/age.txt";
     }
 
-    (for [ machines.umi ] {
+    (for [ "umi" ] {
         sops.defaultSopsFile = ./umi/main.yml;
     })
 
-    (for [ machines.uk-01 ] {
+    (for [ "uk-01" ] {
         sops.defaultSopsFile = ./uk-01/main.yml;
     })
 
-    (for (with machines; [ umi uk-01 ]) {
+    (for [ "umi" "uk-01" ] {
         sops.secrets = {
             ssh_ed25519_key = { };
             ssh_ed25519_pub = { };
         };
     })
 
-    (for [ machines.umi ] {
+    (for [ "umi" ] {
         sops.secrets = {
             "key--ssh--teapot".owner = teapot;
             "token--github--me".owner = teapot;
@@ -57,7 +52,7 @@ lib.mkMerge [
             config.sops.secrets."rclone.conf".path;
     })
 
-    (for (with machines; [ umi uk-01 ]) {
+    (for [ "umi" "uk-01" ] {
         sops.secrets."token--cloudflare" = {
             sopsFile = ./shared/token--cloudflare.sops.yml;
             key = "api_token";

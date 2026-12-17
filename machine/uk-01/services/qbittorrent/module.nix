@@ -1,9 +1,8 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, almanac, ... }:
 
 let
 
-    inherit ( config ) almanac;
-    inherit ( almanac ) ports apps;
+    ports = almanac.ports.uk-01;
 
     downloadDir = "/srv/download";
 
@@ -53,8 +52,8 @@ in {
             ExecStart = ''
                 "${lib.getExe pkgs.qbittorrent-nox}" \
                     --confirm-legal-notice \
-                    --torrenting-port="${toString ports.torrent}" \
-                    --webui-port="${toString ports.qbitwebui}" \
+                    --torrenting-port="${toString ports.qbittorrent}" \
+                    --webui-port="${toString ports.qbittorrentWebui}" \
                     --profile="${WorkingDirectory}"
             '';
             StateDirectory = "qbittorrent";
@@ -68,23 +67,16 @@ in {
     };
 
     networking.firewall = {
-        allowedTCPPorts = [ ports.torrent ];
-        allowedUDPPorts = [ ports.torrent ];
+        allowedTCPPorts = [ ports.qbittorrent ];
+        allowedUDPPorts = [ ports.qbittorrent ];
     };
 
-    services.caddy.virtualHosts."im_418".extraConfig =
-        let
-            inherit (apps.public) downloader_dashboard;
-        in
-        ''
-            @qbitwebui host ${downloader_dashboard.fqdn}
-            handle @qbitwebui {
-                basic_auth {
-                    {env.DOWNLOAD_AUTH_NAME} {env.DOWNLOAD_AUTH_PASSWD}
-                }
-                reverse_proxy http://localhost:${toString ports.qbitwebui}
-            }
-        '';
+    services.caddy.routes.${almanac.sites.qbittorrent.fqdn} = ''
+        basic_auth {
+            {env.DOWNLOAD_AUTH_NAME} {env.DOWNLOAD_AUTH_PASSWD}
+        }
+        reverse_proxy http://localhost:${toString ports.qbittorrentWebui}
+    '';
 
     sops.secrets = {
         "qbittorrent--basicauth_name" = { };

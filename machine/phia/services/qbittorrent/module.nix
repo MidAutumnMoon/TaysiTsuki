@@ -1,4 +1,4 @@
-{ config, lib, pkgs, utils, ... }:
+{ config, lib, pkgs, utils, almanac, ... }:
 
 let
 
@@ -11,14 +11,9 @@ let
     fileshareUser =
         config.users.users."fileshare".name;
 
-    inherit ( config )
-        almanac
-    ;
-
-    inherit ( almanac )
-        ports
-        apps
-    ;
+    torrentPort = 9094;
+    webuiPort = 9095;
+    fqdn = "qbit.${almanac.zones.im418}";
 
 in
 
@@ -43,8 +38,8 @@ in
             ExecStart = /*bash*/ ''
                 "${lib.getExe pkgs.qbittorrent-nox}" \
                     --confirm-legal-notice \
-                    --torrenting-port="${toString ports.torrent}" \
-                    --webui-port="${toString ports.qbitwebui}" \
+                    --torrenting-port="${toString torrentPort}" \
+                    --webui-port="${toString webuiPort}" \
                     --profile="${WorkingDirectory}"
             '';
             StateDirectory = "qbittorrent";
@@ -57,18 +52,13 @@ in
     };
 
     networking.firewall = {
-        allowedTCPPorts = [ ports.torrent ];
-        allowedUDPPorts = [ ports.torrent ];
+        allowedTCPPorts = [ torrentPort ];
+        allowedUDPPorts = [ torrentPort ];
     };
 
-    services.caddy.virtualHosts."im_418".extraConfig =
-        let inherit ( apps.homelab ) torrent_dashboard; in
-        ''
-            @qbitwebui host ${torrent_dashboard.fqdn}
-            handle @qbitwebui {
-                reverse_proxy http://localhost:${toString ports.qbitwebui}
-            }
-        '';
+    services.caddy.routes.${fqdn} = ''
+        reverse_proxy http://localhost:${toString webuiPort}
+    '';
 
     systemd.services."empty-torrent-recycle-bin" = {
         description = "Empty ${torrentDir} recycle bin";

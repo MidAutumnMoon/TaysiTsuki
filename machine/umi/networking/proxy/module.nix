@@ -1,12 +1,8 @@
-{ lib, pkgs, config, flakes, ... }:
+{ lib, pkgs, config, flakes, almanac, ... }:
 
 let
 
-    inherit (config.almanac)
-        ports
-        domains
-        apps
-    ;
+    ports = almanac.ports.umi;
 
     clashApiAddr = "127.0.0.1:${toString ports.clashApi}";
 
@@ -33,17 +29,14 @@ in {
 
     passthru.singboxAlmanac =
         let
-            umiFqdn = "${config.almanac.machines.umi.hostname}.${domains.im_418}";
-            noproxy = with lib;
-                (apps.homelab // apps.tailnet)
-                |> attrValues |> map (val: val.fqdn)
-                |> (list: [ umiFqdn ] ++ list ++ [ domains.tailnet "local" ])
-                |> concatMapStringsSep " " (v: "\"${v}\"")
-                |> (v: "[ ${v} ]");
+            noproxyDomains =
+                (lib.attrNames almanac.privateDnsRecords ++ [ almanac.zones.tailnet "local" ])
+                |> lib.concatMapStringsSep " " (domain: "\"${domain}\"")
+                |> (quotedDomains: "[ ${quotedDomains} ]");
         in pkgs.writeText "sing-box-almanac.nix" ''
             {
                 listenPort = ${toString ports.proxy};
-                noproxyDomains = ${noproxy};
+                noproxyDomains = ${noproxyDomains};
                 clashApiAddr = "${clashApiAddr}";
 
                 # :: string -> path

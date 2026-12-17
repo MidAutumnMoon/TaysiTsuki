@@ -3,7 +3,7 @@
 {
 
     networking.useDHCP = lib.mkForce false;
-    networking.hostName = config.almanac.machines.sjc-01.hostname;
+    networking.hostName = "sjc-01";
 
     systemd.services.decrypt-network-config = {
         description = "Decrypt network config";

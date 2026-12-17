@@ -1,7 +1,7 @@
 # Teardown is not handled: removing `lny` from a user leaves previously
 # managed symlinks on disk.
 
-{ lib, config, pkgs, flakes, repoRoot, utils, ... } @ outer:
+{ lib, config, pkgs, flakes, almanac, repoRoot, utils, ... } @ outer:
 
 let
 
@@ -84,7 +84,7 @@ let
 
     mkLnyMod = userCfg: types.submoduleWith {
         specialArgs = {
-            inherit lib flakes;
+            inherit lib flakes almanac;
         };
         modules = lib.singleton ( { config, ... }: let
             fileMod = mkFileMod config;

@@ -1,4 +1,4 @@
-{ lib, config, ... }:
+{ lib, almanac, ... }:
 
 {
 
@@ -9,9 +9,9 @@
     #     neededForUsers = true;
     # };
 
-    users.users."root" = with config; {
+    users.users."root" = {
         hashedPassword = lib.fileContents ./passwd;
-        openssh.authorizedKeys.keys = [ almanac.pubkeys.teapot ];
+        openssh.authorizedKeys.keys = [ almanac.keys.teapot ];
     };
 
 }

@@ -1,4 +1,4 @@
-{ flakes, config, ... }:
+{ flakes, config, almanac, ... }:
 
 {
 
@@ -6,12 +6,11 @@
 
     # services.tangled.knot = {
     #     enable = true;
-    #     server = with config; {
-    #         listenAddr = "localhost:${toString almanac.ports.tangledKnot}";
-    #         internalListenAddr =
-    #             "localhost:${toString almanac.ports.tangledKnotInternal}";
+    #     server = {
+    #         listenAddr = "localhost:9104";
+    #         internalListenAddr = "localhost:9105";
     #         owner = "did:plc:a4xfuo6ypcagbiiqocyhgklv";
-    #         hostname = almanac.apps.public.tangled_knot.fqdn;
+    #         hostname = "knot.${almanac.zones.im418}";
     #     };
     #     git = {
     #         userName = "tangled0nTeapot";
@@ -19,14 +18,8 @@
     #     };
     # };
 
-    # services.caddy.virtualHosts."im_418".extraConfig =
-    #     let
-    #         knotCfg = config.services.tangled.knot.server;
-    #     in ''
-    #         @knot host ${knotCfg.hostname}
-    #         handle @knot {
-    #             reverse_proxy http://${knotCfg.listenAddr}
-    #         }
-    #     '';
+    # services.caddy.routes.${config.services.tangled.knot.server.hostname} = ''
+    #     reverse_proxy http://${config.services.tangled.knot.server.listenAddr}
+    # '';
 
 }

@@ -1,9 +1,8 @@
-{ config, ... }:
+{ almanac, ... }:
 
 let
 
-    inherit (config) almanac;
-    inherit (almanac) ports apps;
+    ports = almanac.ports.uk-01;
 
     downloadDir = "/srv/download";
 
@@ -30,18 +29,11 @@ in {
         requires = [ "mkdir-torrent.service" ];
     };
 
-    services.caddy.virtualHosts."im_418".extraConfig =
-        let
-            inherit (apps.public) torrent_download;
-        in
-        ''
-            @dufs host ${torrent_download.fqdn}
-            handle @dufs {
-                basic_auth {
-                    {env.DOWNLOAD_AUTH_NAME} {env.DOWNLOAD_AUTH_PASSWD}
-                }
-                reverse_proxy http://localhost:${toString ports.dufs}
-            }
-        '';
+    services.caddy.routes.${almanac.sites.dufs.fqdn} = ''
+        basic_auth {
+            {env.DOWNLOAD_AUTH_NAME} {env.DOWNLOAD_AUTH_PASSWD}
+        }
+        reverse_proxy http://localhost:${toString ports.dufs}
+    '';
 
 }

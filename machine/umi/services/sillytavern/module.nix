@@ -1,9 +1,8 @@
-{ config, pkgs, ... }:
+{ config, pkgs, almanac, ... }:
 
 let
 
-    inherit (config) almanac;
-    tvDomain = almanac.apps.homelab.sillytavern.fqdn;
+    ports = almanac.ports.umi;
 in
 
 {
@@ -12,7 +11,7 @@ in
         enable = true;
         listenAddressIPv6 = "::1";
         listenAddressIPv4 = "127.0.0.1";
-        port = almanac.ports.sillytavern;
+        port = ports.sillytavern;
         package = pkgs.tsuki.sillytavern;
     };
 
@@ -60,20 +59,14 @@ in
         ;
     };
 
-    services.caddy.virtualHosts."im_418".extraConfig = ''
-        @sillytavern {
-            host ${tvDomain}
-            client_ip private_ranges ${almanac.network.tailnet4}
+    services.caddy.routes.${almanac.sites.sillytavern.fqdn} = ''
+        @st_static {
+            path /css/* /img/* /scripts/* /lib/* /lib.js /locales/* /sounds/* /webfonts/* /script.js /style.css /favicon.ico /manifest.json /robots.txt
         }
-        handle @sillytavern {
-            @st_static {
-                path /css/* /img/* /scripts/* /lib/* /lib.js /locales/* /sounds/* /webfonts/* /script.js /style.css /favicon.ico /manifest.json /robots.txt
-            }
-            header @st_static {
-                Cache-Control "public, max-age=600"
-                defer
-            }
-            reverse_proxy http://127.0.0.1:${toString almanac.ports.sillytavern}
+        header @st_static {
+            Cache-Control "public, max-age=600"
+            defer
         }
+        reverse_proxy http://127.0.0.1:${toString ports.sillytavern}
     '';
 }

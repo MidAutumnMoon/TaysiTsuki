@@ -1,8 +1,8 @@
-{ config, ... }:
+{ config, almanac, ... }:
 
 let
 
-    inherit (config) almanac;
+    ports = almanac.ports.umi;
     
     srvMnt = config.fileSystems."/srv".mountPoint;
     srvPool = "${srvMnt}/Pool";
@@ -16,7 +16,7 @@ in {
             # seems reasonable
             EnableInsightsCollector = true;
             Address = "127.0.0.1";
-            Port = almanac.ports.navidrome;
+            Port = ports.navidrome;
             MusicFolder = "${srvPool}/Music";
             # default but without "albumartistid"
             PID.Album = "musicbrainz_albumid|album,albumversion,releasedate";
@@ -30,12 +30,8 @@ in {
         serviceConfig.BindReadOnlyPaths = [ srvMnt ];
     };
 
-    services.caddy.virtualHosts."im_418".extraConfig =
-        ''
-            @music host ${almanac.apps.homelab.navidrome.fqdn}
-            handle @music {
-                reverse_proxy http://127.0.0.1:${toString almanac.ports.navidrome}
-            }
-        '';
+    services.caddy.routes.${almanac.sites.navidrome.fqdn} = ''
+        reverse_proxy http://127.0.0.1:${toString ports.navidrome}
+    '';
 
 }

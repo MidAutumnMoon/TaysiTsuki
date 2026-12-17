@@ -1,32 +1,12 @@
-{ lib, config, pkgs, ... }:
+{ lib, pkgs, almanac, ... }:
 
 let
 
-    inherit (config.almanac)
-        apps
-        machines
-        domains
-        network
-    ;
+    umiTailnetFqdn = "umi.${almanac.zones.tailnet}";
 
-    umi = machines.umi;
-    umiFqdn = "${umi.hostname}.${domains.im_418}";
-    umiTailnetFqdn = "${umi.hostname}.${domains.tailnet}";
-
-    expected =
-        let
-            appAddr = app:
-                if app.cname == umiFqdn then umi.static_ip else app.ip;
-        in
-            [
-                "${umiFqdn} ${umi.static_ip}"
-                "${umiTailnetFqdn} ${umi.tailnet_ip}"
-            ]
-            ++ (
-                ( with apps; homelab // tailnet )
-                |> lib.attrValues
-                |> lib.map (app: "${app.fqdn} ${appAddr app}")
-            );
+    expectedPrivateIps =
+        almanac.privateDnsRecords
+        |> lib.mapAttrsToList (fqdn: addresses: "${fqdn} ${lib.head addresses}");
 
     netcheck = pkgs.writeShellApplication {
         name = "netcheck";
@@ -49,6 +29,20 @@ let
                 fi
             }
 
+            check_resolve() {
+                local fqdn=$1 expected_ip=$2 actual_ip
+                actual_ip=$(
+                    { getent ahostsv4 "$fqdn" || true; } \
+                        | awk 'NR == 1 { print $1 }'
+                )
+                if [ -n "$expected_ip" ] && [ "$actual_ip" = "$expected_ip" ]; then
+                    echo "PASS: $fqdn resolves (expected $expected_ip, got $actual_ip)"
+                else
+                    echo "FAIL: $fqdn resolves (expected ''${expected_ip:-none}, got ''${actual_ip:-none})"
+                    fail=1
+                fi
+            }
+
             ns=$(
                 { awk '/^nameserver[[:space:]]+/ { print $2 }' /etc/resolv.conf || true; } \
                     | xargs
@@ -58,14 +52,9 @@ let
 
             while read -r fqdn ip; do
                 [ -n "$fqdn" ] || continue
-                got=$(
-                    { getent ahostsv4 "$fqdn" || true; } \
-                        | awk 'NR == 1 { print $1 }'
-                )
-                check "$fqdn resolves" "expected $ip, got ''${got:-none}" \
-                    [ "$got" = "$ip" ]
+                check_resolve "$fqdn" "$ip"
             done <<EOF
-            ${lib.join "\n" expected}
+            ${lib.join "\n" expectedPrivateIps}
             EOF
 
             # Self.AllowedIPs is this node's routes in the netmap;
@@ -74,11 +63,13 @@ let
             state=$(jq -r '.BackendState // empty' <<<"$ts" || true)
             check "tailscale backend is running" "state: $state" \
                 [ "$state" = "Running" ]
+            tailscale_ipv4=$(jq -r '(.Self.TailscaleIPs // []) | map(select(contains("."))) | .[0] // empty' <<<"$ts")
+            check_resolve "${umiTailnetFqdn}" "$tailscale_ipv4"
             allowed=$(jq -r '.Self.AllowedIPs // [] | join(", ")' <<<"$ts")
             check "lan4 subnet route approved" "Self.AllowedIPs: $allowed" \
-                jq -e '(.Self.AllowedIPs // []) | index("${network.lan4}")' <<<"$ts"
+                jq -e '(.Self.AllowedIPs // []) | index("${almanac.cidrs.lan4}")' <<<"$ts"
             check "lan6 subnet route approved" "Self.AllowedIPs: $allowed" \
-                jq -e '(.Self.AllowedIPs // []) | index("${network.lan6}")' <<<"$ts"
+                jq -e '(.Self.AllowedIPs // []) | index("${almanac.cidrs.lan6}")' <<<"$ts"
             check "exit node disabled" "Self.AllowedIPs: $allowed" \
                 jq -e '((.Self.AllowedIPs // []) | index("0.0.0.0/0") == null) and ((.Self.AllowedIPs // []) | index("::/0") == null)' <<<"$ts"
 

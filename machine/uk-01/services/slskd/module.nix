@@ -1,7 +1,8 @@
-{ config, lib, flakes, ... }:
+{ config, lib, flakes, almanac, ... }:
 
 let
 
+    ports = almanac.ports.uk-01;
     slskdCfg = config.services.slskd;
 
     baseDir = "/srv/slskd";
@@ -30,9 +31,9 @@ in {
                 incomplete = incompleteDir;
                 downloads = downloadsDir;
             };
-            soulseek.listen_port = config.almanac.ports.slskd;
+            soulseek.listen_port = ports.slskd;
             web = {
-                port = config.almanac.ports.slskdWebui;
+                port = ports.slskdWebui;
                 url_base = "/";
                 https.disabled = true;
             };
@@ -47,16 +48,8 @@ in {
         domain = null;
     };
 
-    services.caddy.virtualHosts."im_418".extraConfig = ''
-        @slskdwebui {
-            host ${config.almanac.apps.tailnet.slskd_dashboard.fqdn}
-            client_ip private_ranges ${config.almanac.network.tailnet4}
-        }
-        handle @slskdwebui {
-            reverse_proxy http://localhost:${toString
-                slskdCfg.settings.web.port
-            }
-        }
+    services.caddy.routes.${almanac.sites.slskd.fqdn} = ''
+        reverse_proxy http://localhost:${toString slskdCfg.settings.web.port}
     '';
 
     sops.secrets.slskd_cred = {

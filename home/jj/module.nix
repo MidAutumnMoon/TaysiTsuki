@@ -1,10 +1,10 @@
-{ lib, nixosCfg, pkgs, ... }:
+{ lib, pkgs, almanac, ... }:
 
 let
 
     allowedSigners =
         pkgs.writeText "jj-allowed-signers" ''
-            me@418.im ${nixosCfg.almanac.pubkeys.teapot}
+            me@418.im ${almanac.keys.teapot}
         '';
 
 in {

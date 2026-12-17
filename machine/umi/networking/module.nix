@@ -1,33 +1,33 @@
-{ config, ... }:
+{ config, almanac, ... }:
 
 let
 
-    inherit (config.almanac) network;
+    proxyPort = almanac.ports.umi.proxy;
 
 in {
 
-    networking = with config; {
-        hostName = almanac.machines.umi.hostname;
-        proxy.default = "http://localhost:${toString almanac.ports.proxy}";
+    networking = {
+        hostName = "umi";
+        proxy.default = "http://localhost:${toString proxyPort}";
         useDHCP = false;
         resolvconf.enable = false;
 
         firewall.extraInputRules =
             let
-                inherit (network) lan4 lan6 tailnet4 tailnet6;
-                tsIface = services.tailscale.interfaceName;
+                inherit (almanac.cidrs) lan4 lan6 tailnet4 tailnet6;
+                tailscaleInterface = config.services.tailscale.interfaceName;
                 # tcp only for proxy: SOCKS5 UDP associate stays unexposed
-                tcpPorts = "22, 53, 80, 443, ${toString almanac.ports.proxy}";
+                tcpPorts = "22, 53, 80, 443, ${toString proxyPort}";
             in ''
                 iifname "enp2s0" ip saddr ${lan4} tcp dport { ${tcpPorts} } counter accept
                 iifname "enp2s0" ip6 saddr ${lan6} tcp dport { ${tcpPorts} } counter accept
                 iifname "enp2s0" ip saddr ${lan4} udp dport 53 counter accept
                 iifname "enp2s0" ip6 saddr ${lan6} udp dport 53 counter accept
 
-                iifname "${tsIface}" ip saddr ${tailnet4} tcp dport { ${tcpPorts} } counter accept
-                iifname "${tsIface}" ip6 saddr ${tailnet6} tcp dport { ${tcpPorts} } counter accept
-                iifname "${tsIface}" ip saddr ${tailnet4} udp dport 53 counter accept
-                iifname "${tsIface}" ip6 saddr ${tailnet6} udp dport 53 counter accept
+                iifname "${tailscaleInterface}" ip saddr ${tailnet4} tcp dport { ${tcpPorts} } counter accept
+                iifname "${tailscaleInterface}" ip6 saddr ${tailnet6} tcp dport { ${tcpPorts} } counter accept
+                iifname "${tailscaleInterface}" ip saddr ${tailnet4} udp dport 53 counter accept
+                iifname "${tailscaleInterface}" ip6 saddr ${tailnet6} udp dport 53 counter accept
             '';
     };
 
