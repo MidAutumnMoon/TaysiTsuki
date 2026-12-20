@@ -33,6 +33,7 @@
         dix
         rom
         rclone
+        moonlight-qt
 
         nodejs
         pnpm_12
