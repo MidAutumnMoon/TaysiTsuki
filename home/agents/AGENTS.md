@@ -50,7 +50,7 @@ For more host system facts like locating files or missing commands, load `nixos-
 
 ## Writing comments
 
-Code comments are not a changelog. MUST NOT write comments as they are records of what you have done.
+Code comments are not a changelog. MUST NOT write comments as they are records of what you have done. On the other hand, you MUST write comments to document the critical invariants.
 
 ## Look Things Up
 
