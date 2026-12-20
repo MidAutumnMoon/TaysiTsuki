@@ -9,16 +9,16 @@
 buildGoModule rec {
 
     pname = "hysteria";
-    version = "2.14.0";
+    version = "2.14.1";
 
     src = fetchFromGitHub {
         owner = "apernet";
         repo = "hysteria";
         tag = "app/v${version}";
-        hash = "sha256-3kT55U5nok+o7a6zbrRwTfQS1QwQsXIyyv4hQko6Wi0=";
+        hash = "sha256-qsVYWf8yZvASLbid37Gw5IT7jyIctNC9q1xZHr2PYiE=";
     };
 
-    vendorHash = "sha256-Eu7iZYtFxYHeNMov1HgujigRMEnu2KuyyWor8wjUj+I=";
+    vendorHash = "sha256-b8eTwxLx4l34drUO39a4roH4ArLiTdQrGXwZ84jKg+Y=";
 
     sourceRoot = "${src.name}/app";
     # sourceRoot is alreay at "app"
