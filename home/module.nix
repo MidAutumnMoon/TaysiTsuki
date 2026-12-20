@@ -19,7 +19,7 @@
         # harper
         mtr
         ncdu
-        shellcheck
+        # shellcheck
         gh
         easyeffects
         age
@@ -34,6 +34,7 @@
         rom
         rclone
         moonlight-qt
+        dufs
 
         nodejs
         pnpm_12
