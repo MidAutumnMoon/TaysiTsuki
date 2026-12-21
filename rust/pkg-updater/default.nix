@@ -1,8 +1,6 @@
 {
     curl,
     lib,
-    pkg-config,
-    zstd,
     tsuki,
     workspace,
 }:
@@ -16,11 +14,6 @@ tsuki.rust.buildRustPackage rec {
 
     cargoBuildFlags = "-p ${pname}";
     cargoTestFlags = "-p ${pname}";
-
-    nativeBuildInputs = [ pkg-config ];
-    buildInputs = [
-        zstd
-    ];
 
     env = {
         CFG_CURL = lib.getExe curl;

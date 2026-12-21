@@ -137,9 +137,9 @@ fn classify_repository_entry(path: &Path) -> Option<RepositoryEntry<'_>> {
 /// `<dir>/files` typically precedes `<dir>/desc`, so candidate `files` entries are
 /// buffered by directory name and parsed once `PACKAGE_NAME` is matched.
 fn select_kernel(bytes: &[u8], url: &str) -> Result<Release> {
-    let decoder = zstd::stream::read::Decoder::new(bytes)
+    let tar_bytes = decompress_zstd(bytes)
         .with_context(|| format!("Failed to decompress {url}"))?;
-    let mut archive = tar::Archive::new(decoder);
+    let mut archive = tar::Archive::new(tar_bytes.as_slice());
     let mut kernel_entry: Option<(String, PackageDescription)> = None;
     let mut files_by_directory: BTreeMap<String, Vec<u8>> =
         BTreeMap::new();
@@ -215,6 +215,18 @@ fn select_kernel(bytes: &[u8], url: &str) -> Result<Release> {
         filename: description.filename,
         hash: description.hash,
     })
+}
+
+fn decompress_zstd(mut remaining: &[u8]) -> Result<Vec<u8>> {
+    use ruzstd::decoding::StreamingDecoder;
+
+    let mut decompressed = Vec::new();
+    while !remaining.is_empty() {
+        let mut decoder = StreamingDecoder::new(remaining)?;
+        decoder.read_to_end(&mut decompressed)?;
+        remaining = decoder.into_inner();
+    }
+    Ok(decompressed)
 }
 
 fn parse_package_description(bytes: &[u8]) -> Result<PackageDescription> {
@@ -346,9 +358,10 @@ mod tests {
     }
 
     fn repository_archive(entries: &[(&str, &str)]) -> Vec<u8> {
-        let encoder =
-            zstd::stream::write::Encoder::new(Vec::new(), 0).unwrap();
-        let mut builder = tar::Builder::new(encoder);
+        use ruzstd::encoding;
+        use ruzstd::encoding::CompressionLevel;
+
+        let mut builder = tar::Builder::new(Vec::new());
         for (path, content) in entries {
             let mut header = tar::Header::new_gnu();
             header.set_size(u64::try_from(content.len()).unwrap());
@@ -358,7 +371,11 @@ mod tests {
                 .append_data(&mut header, path, content.as_bytes())
                 .unwrap();
         }
-        builder.into_inner().unwrap().finish().unwrap()
+        let tar_bytes = builder.into_inner().unwrap();
+        encoding::compress_to_vec(
+            tar_bytes.as_slice(),
+            CompressionLevel::Fastest,
+        )
     }
 
     #[test]
@@ -404,5 +421,9 @@ mod tests {
                 hash: KERNEL_SRI.to_owned(),
             }
         );
+
+        let mut with_trailing_byte = bytes;
+        with_trailing_byte.push(0);
+        select_kernel(&with_trailing_byte, "test://trailing").unwrap_err();
     }
 }
