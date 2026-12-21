@@ -1,4 +1,4 @@
-From e92f9f1aa343c2b668d40797fa50137fde9afaf4 Mon Sep 17 00:00:00 2001
+From 0d0ecb638b315d84182341d8dfd00496815edc81 Mon Sep 17 00:00:00 2001
 From: MidAutumnMoon <me@418.im>
 Date: Fri, 9 Oct 2026 21:37:54 +0800
 Subject: [PATCH 2/2] highlight: add fish_color_symlink
@@ -18,15 +18,15 @@ targets are out of scope.
 Fork patch; no shell upstream highlights symlinks on the command line.
 See FISH-FORK markers at each hunk.
 ---
- src/highlight/file_tester.rs | 395 ++++++++++++++++++++++-------------
- src/highlight/highlight.rs   | 167 ++++++++++++++-
- 2 files changed, 415 insertions(+), 147 deletions(-)
+ src/highlight/file_tester.rs | 404 ++++++++++++++++++++++-------------
+ src/highlight/highlight.rs   | 212 +++++++++++++++---
+ 2 files changed, 447 insertions(+), 169 deletions(-)
 
 diff --git a/src/highlight/file_tester.rs b/src/highlight/file_tester.rs
-index c4718027d..a8f299f2a 100644
+index c4718027d..33a569cd2 100644
 --- a/src/highlight/file_tester.rs
 +++ b/src/highlight/file_tester.rs
-@@ -8,7 +8,9 @@
+@@ -8,7 +8,9 @@ use crate::{
      path::path_apply_working_directory,
      redirection::RedirectionMode,
      threads::assert_is_background_thread,
@@ -37,7 +37,7 @@ index c4718027d..a8f299f2a 100644
  };
  use fish_common::{UnescapeFlags, UnescapeStringStyle, unescape_string};
  use fish_wcstringutil::{
-@@ -45,6 +47,15 @@ struct PathFlags {
+@@ -45,6 +47,15 @@ pub struct IsFile(pub bool);
  #[derive(Debug, Copy, Clone, PartialEq)]
  pub struct IsErr;
  
@@ -53,7 +53,7 @@ index c4718027d..a8f299f2a 100644
  /// The result of a file test.
  pub type FileTestResult = Result<IsFile, IsErr>;
  
-@@ -66,12 +77,13 @@ pub fn new(working_directory: &'wd wstr, ctx: &'opctx mut OperationContext<'src>
+@@ -66,12 +77,13 @@ impl<'src, 'wd, 'opctx> FileTester<'src, 'wd, 'opctx> {
      /// Test whether a file exists and is readable.
      /// The input string 'token' is given as an escaped string (as the user may type in).
      /// If 'prefix' is true, instead check if the path is a prefix of a valid path.
@@ -70,7 +70,7 @@ index c4718027d..a8f299f2a 100644
          }
  
          // Unescape the token.
-@@ -82,7 +94,7 @@ pub fn test_path(&self, token: &wstr, prefix: bool) -> bool {
+@@ -82,7 +94,7 @@ impl<'src, 'wd, 'opctx> FileTester<'src, 'wd, 'opctx> {
                  ..Default::default()
              }),
          ) else {
@@ -129,14 +129,16 @@ index c4718027d..a8f299f2a 100644
          }
          let mut abs_path = path_apply_working_directory(&path_fragment, wd);
          let must_be_full_dir = abs_path.chars().next_back() == Some('/');
-@@ -318,18 +333,31 @@ fn is_potential_path(
+@@ -318,18 +333,33 @@ fn is_potential_path(
          // 2. If the cursor is not at the argument, it means the user is definitely not typing it,
          //    so we can skip the prefix-match.
          if must_be_full_dir || !at_cursor {
 +            // FISH-FORK: lstat the final component for the symlink bit (PathTest above);
-+            // is_path semantics are unchanged. Rebase: anchor is this wstat block in
-+            // is_potential_path.
-+            let is_symlink = lwstat(abs_path).is_ok_and(|md| md.is_symlink());
++            // is_path semantics are unchanged. Skip cd paths (they ignore is_symlink) and
++            // trailing-slash paths (POSIX lstat follows the slash, so it is never a link).
++            // Rebase: anchor is this wstat block in is_potential_path.
++            let is_symlink =
++                !flags.for_cd && !must_be_full_dir && lwstat(abs_path).is_ok_and(|md| md.is_symlink());
              if let Ok(md) = wstat(abs_path) {
                  if !at_cursor || md.file_type().is_dir() {
 -                    return true;
@@ -163,7 +165,7 @@ index c4718027d..a8f299f2a 100644
              }
  
              if let Ok(mut dir) = DirIter::new(dir_name) {
-@@ -341,7 +369,7 @@ fn is_potential_path(
+@@ -341,7 +371,7 @@ fn is_potential_path(
                  while let Some(entry) = dir.next() {
                      let Ok(entry) = entry else { continue };
                      if ctx.check_cancel() {
@@ -172,23 +174,22 @@ index c4718027d..a8f299f2a 100644
                      }
  
                      // Maybe skip directories.
-@@ -356,13 +384,31 @@ fn is_potential_path(
+@@ -356,13 +386,30 @@ fn is_potential_path(
                                  &entry.name,
                              ))
                      {
 -                        return true;
 +                        // FISH-FORK: take the symlink bit from the matched entry (d_type
 +                        // via is_possible_link(), lstat fallback for DT_UNKNOWN) so this
-+                        // prefix arm agrees with the wstat arm. Rebase: anchor is this
-+                        // prefix-match return in the DirIter arm of is_potential_path.
-+                        let is_symlink = match entry.is_possible_link() {
-+                            Some(is_link) => is_link,
-+                            None => {
++                        // prefix arm agrees with the wstat arm. Skip cd paths (they ignore
++                        // is_symlink). Rebase: anchor is this prefix-match return in the
++                        // DirIter arm of is_potential_path.
++                        let is_symlink = !flags.for_cd
++                            && entry.is_possible_link().unwrap_or_else(|| {
 +                                let entry_path =
 +                                    path_apply_working_directory(&entry.name, dir_name);
 +                                lwstat(&entry_path).is_ok_and(|md| md.is_symlink())
-+                            }
-+                        };
++                            });
 +                        return PathTest {
 +                            is_path: true,
 +                            is_symlink,
@@ -206,7 +207,7 @@ index c4718027d..a8f299f2a 100644
  }
  
  // Given a string, return whether it prefixes a path that we could cd into. Return that path in
-@@ -410,7 +456,9 @@ fn add_path(storage: &mut Vec<WString>, working_directory: &wstr, next_path: &ws
+@@ -410,7 +457,9 @@ fn is_potential_cd_path(
      // Call is_potential_path with all of these directories.
      flags.require_dir = true;
      flags.for_cd = true;
@@ -217,7 +218,7 @@ index c4718027d..a8f299f2a 100644
  }
  
  /// Determine if the filesystem containing the given fd is case insensitive for lookups regardless
-@@ -451,7 +499,7 @@ fn fs_is_case_insensitive(
+@@ -451,7 +500,7 @@ fn fs_is_case_insensitive(
  
  #[cfg(test)]
  mod tests {
@@ -226,7 +227,7 @@ index c4718027d..a8f299f2a 100644
      use crate::{
          env::EnvStack,
          operation_context::{EXPANSION_LIMIT_DEFAULT, OperationContext},
-@@ -489,44 +537,130 @@ fn test_ispath() {
+@@ -489,44 +538,138 @@ mod tests {
          File::create(file_path).unwrap();
  
          let result = tester.test_path(L!("file.txt"), false);
@@ -328,6 +329,14 @@ index c4718027d..a8f299f2a 100644
 +                is_symlink: true,
 +            }
 +        );
++        // Trailing slash resolves through the link, so it is not flagged as a symlink.
++        assert_eq!(
++            tester.test_path(L!("linkdir/"), true),
++            PathTest {
++                is_path: true,
++                is_symlink: false,
++            }
++        );
 +        // Partial token with the cursor inside resolves through the matched dir entry.
 +        assert_eq!(
 +            tester.test_path(L!("link"), true),
@@ -369,7 +378,7 @@ index c4718027d..a8f299f2a 100644
      }
  
      #[test]
-@@ -771,125 +905,96 @@ fn test_is_potential_path() {
+@@ -771,125 +914,96 @@ mod tests {
              ..Default::default()
          };
  
@@ -583,10 +592,53 @@ index c4718027d..a8f299f2a 100644
      }
  }
 diff --git a/src/highlight/highlight.rs b/src/highlight/highlight.rs
-index 9f810bd3e..2546da911 100644
+index 9f810bd3e..f801bc2ae 100644
 --- a/src/highlight/highlight.rs
 +++ b/src/highlight/highlight.rs
-@@ -201,6 +201,35 @@ fn resolve_spec_uncached(highlight: &HighlightSpec, vars: &dyn Environment) -> T
+@@ -20,7 +20,9 @@ use crate::{
+     parse_util::{get_process_first_token_offset, locate_cmdsubst_range, slice_length},
+     path::{path_as_implicit_cd, path_get_cdpath, path_get_path, paths_are_same_file},
+     terminal::Outputter,
+-    text_face::{ResettableStyle, SpecifiedTextFace, TextFace, UnderlineStyle, parse_text_face},
++    text_face::{
++        ResettableStyle, SpecifiedTextFace, TextFace, TextStyling, UnderlineStyle, parse_text_face,
++    },
+     threads::assert_is_background_thread,
+     tokenizer::{PipeOrRedir, variable_assignment_equals_pos},
+ };
+@@ -185,22 +187,51 @@ impl HighlightColorResolver {
+         }
+ 
+         // Handle modifiers.
++        // FISH-FORK: shared overlay helper for valid_path and fish_color_symlink below.
++        // Rebase: anchor is the `if highlight.valid_path` block in resolve_spec_uncached.
++        fn apply_face(face: &mut TextFace, overlay: SpecifiedTextFace) {
++            if let Some(fg) = overlay.fg {
++                face.fg = fg;
++            }
++            if let Some(bg) = overlay.bg {
++                face.bg = bg;
++            }
++            if let Some(underline_color) = overlay.underline_color {
++                face.underline_color = underline_color;
++            }
++            face.style = face.style.union_prefer_right(overlay.style);
++        }
++
+         if highlight.valid_path {
+             if let Some(valid_path_var) = vars.get(L!("fish_color_valid_path")) {
+-                let valid_path_face = parse_text_face(valid_path_var.as_list());
+-                if let Some(fg) = valid_path_face.fg {
+-                    face.fg = fg;
+-                }
+-                if let Some(bg) = valid_path_face.bg {
+-                    face.bg = bg;
+-                }
+-                if let Some(underline_color) = valid_path_face.underline_color {
+-                    face.underline_color = underline_color;
+-                }
+-                face.style = face.style.union_prefer_right(valid_path_face.style);
++                apply_face(&mut face, parse_text_face(valid_path_var.as_list()));
              }
          }
  
@@ -595,53 +647,73 @@ index 9f810bd3e..2546da911 100644
 +        // i.e. stock rendering.
 +        // Rebase: anchor is the valid_path merge above in resolve_spec_uncached.
 +        if highlight.symlink {
-+            let words = vars
++            // Built-in default ("magenta --underline=dashed"); must match FORK-NOTES.md
++            // (pinned by test_highlighting_symlink).
++            const DEFAULT_SYMLINK_FACE: SpecifiedTextFace = SpecifiedTextFace {
++                fg: Some(Color::Named { idx: 5 }), // magenta
++                bg: None,
++                underline_color: None,
++                style: TextStyling {
++                    underline_style: ResettableStyle::On(UnderlineStyle::Dashed),
++                    ..TextStyling::unknown()
++                },
++                reset: false,
++            };
++            let symlink_face = vars
 +                .get(L!("fish_color_symlink"))
-+                .map(|var| var.as_list().to_vec())
-+                .unwrap_or_else(|| {
-+                    // FISH-FORK: built-in default; must match FORK-NOTES.md (pinned by
-+                    // test_highlighting_symlink).
-+                    vec![
-+                        L!("magenta").to_owned(),
-+                        L!("--underline=dashed").to_owned(),
-+                    ]
-+                });
-+            let symlink_face = parse_text_face(&words);
-+            if let Some(fg) = symlink_face.fg {
-+                face.fg = fg;
-+            }
-+            if let Some(bg) = symlink_face.bg {
-+                face.bg = bg;
-+            }
-+            if let Some(underline_color) = symlink_face.underline_color {
-+                face.underline_color = underline_color;
-+            }
-+            face.style = face.style.union_prefer_right(symlink_face.style);
++                .map(|var| parse_text_face(var.as_list()))
++                .unwrap_or(DEFAULT_SYMLINK_FACE);
++            apply_face(&mut face, symlink_face);
 +        }
 +
          if highlight.force_underline {
              face.style
                  .inject_underline(ResettableStyle::On(UnderlineStyle::Single));
-@@ -951,8 +980,16 @@ fn visit_argument(&mut self, arg: &Argument, cmd_is_cd: bool, options_allowed: b
-                 self.file_tester.test_cd_path(&token, is_prefix)
+@@ -944,24 +975,31 @@ impl<'src, 'wd, 'ctx> Highlighter<'src, 'wd, 'ctx> {
+             .cursor
+             .is_some_and(|c| source_range.contains_inclusive(c));
+         let token = arg.source(self.buff).to_owned();
+-        let test_result = if cmd_is_cd {
++        if cmd_is_cd {
+             if is_cd_option(&token) {
+-                Ok(IsFile(false))
+-            } else {
+-                self.file_tester.test_cd_path(&token, is_prefix)
++                return;
++            }
++            match self.file_tester.test_cd_path(&token, is_prefix) {
++                Ok(IsFile(false)) => (),
++                Ok(IsFile(true)) => {
++                    for i in source_range.as_usize() {
++                        self.color_array[i].valid_path = true;
++                    }
++                }
++                Err(..) => self.color_node(arg, HighlightSpec::with_fg(HighlightRole::Error)),
              }
          } else {
 -            let is_path = self.file_tester.test_path(&token, is_prefix);
 -            Ok(IsFile(is_path))
+-        };
+-        match test_result {
+-            Ok(IsFile(false)) => (),
+-            Ok(IsFile(true)) => {
 +            // FISH-FORK: flag the token when its final path component is a symlink;
 +            // valid_path handling is unchanged. Rebase: anchor is this test_path call
 +            // in visit_argument.
 +            let path_test = self.file_tester.test_path(&token, is_prefix);
-+            if path_test.is_symlink {
-+                for i in source_range.as_usize() {
-+                    self.color_array[i].symlink = true;
-+                }
-+            }
-+            Ok(IsFile(path_test.is_path))
-         };
-         match test_result {
-             Ok(IsFile(false)) => (),
-@@ -1323,6 +1360,9 @@ pub struct HighlightSpec {
++            if path_test.is_path || path_test.is_symlink {
+                 for i in source_range.as_usize() {
+-                    self.color_array[i].valid_path = true;
++                    let spec = &mut self.color_array[i];
++                    spec.valid_path |= path_test.is_path;
++                    spec.symlink |= path_test.is_symlink;
+                 }
+             }
+-            Err(..) => self.color_node(arg, HighlightSpec::with_fg(HighlightRole::Error)),
+         }
+     }
+ 
+@@ -1323,6 +1361,9 @@ pub struct HighlightSpec {
      pub foreground: HighlightRole,
      pub background: HighlightRole,
      pub valid_path: bool,
@@ -651,7 +723,7 @@ index 9f810bd3e..2546da911 100644
      pub force_underline: bool,
  }
  
-@@ -1849,6 +1889,129 @@ macro_rules! validate {
+@@ -1849,6 +1890,129 @@ mod tests {
          });
      }
  
@@ -782,5 +854,5 @@ index 9f810bd3e..2546da911 100644
      /// command.
      #[test]
 -- 
-2.55.0
+2.56.1
 

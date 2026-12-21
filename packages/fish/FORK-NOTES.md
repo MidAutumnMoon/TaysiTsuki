@@ -88,8 +88,9 @@ never `monly/`); `complete.rs` `test_complete` pins the applied command line
   `fish_color_valid_path` block, so when the variable is set it fully wins on
   symlink characters (pinned by `test_highlighting_symlink`, which sets a
   competing `fish_color_valid_path`).
-- Cost: one extra `lwstat` per settled argument token per highlight pass (stock
-  pays one syscall, the fork two). Background thread, debounced, negligible.
+- Cost: one extra `lwstat` per settled non-`cd`, non-trailing-slash argument
+  token per highlight pass (stock pays one syscall, the fork two). Background
+  thread, debounced, negligible.
 
 **Tests:** `file_tester::tests::test_path_symlink` (real dir / symlink /
 dangling, both cursor positions), `highlight::tests::test_highlighting_symlink`

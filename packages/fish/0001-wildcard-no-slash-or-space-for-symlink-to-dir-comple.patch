@@ -1,7 +1,8 @@
-From 57412be848ac9f8fc9de3259a44e49fc74310c31 Mon Sep 17 00:00:00 2001
+From bdef79a2da0f92127914d9928138f0ca7c56c09e Mon Sep 17 00:00:00 2001
 From: MidAutumnMoon <me@418.im>
 Date: Fri, 9 Oct 2026 22:01:37 +0800
-Subject: [PATCH 1/2] wildcard: no slash or space for symlink-to-dir completions
+Subject: [PATCH 1/2] wildcard: no slash or space for symlink-to-dir
+ completions
 
 When tab-completing a path whose final component is itself a symlink to
 a directory, append neither "/" nor a trailing space (WantsSuffix::No)
@@ -18,10 +19,10 @@ byte-identical and symlink-dir ones sane (result/sub/, not resultsub/).
 Fork patch; upstream wontfix (fish-shell #1329 #3253 #6576 #10425).
 See FISH-FORK markers at each hunk.
 ---
- src/complete.rs | 40 +++++++++++++++++++++++++++++++++++++++
- src/expand.rs   | 30 +++++++++++++++++++++++++++++
- src/wildcard.rs | 50 ++++++++++++++++++++++++++++++++++++-------------
- 3 files changed, 107 insertions(+), 13 deletions(-)
+ src/complete.rs | 40 ++++++++++++++++++++++++++++++++++++++++
+ src/expand.rs   | 30 ++++++++++++++++++++++++++++++
+ src/wildcard.rs | 47 ++++++++++++++++++++++++++++++++++-------------
+ 3 files changed, 104 insertions(+), 13 deletions(-)
 
 diff --git a/src/complete.rs b/src/complete.rs
 index 806d83e07..9bb777f9c 100644
@@ -151,10 +152,10 @@ index 5403518c8..adb14666e 100644
              "test/fish_expand_test/bb/yyy",
              for_completions,
 diff --git a/src/wildcard.rs b/src/wildcard.rs
-index e668782c7..25ae9d205 100644
+index e668782c7..1ce7e5706 100644
 --- a/src/wildcard.rs
 +++ b/src/wildcard.rs
-@@ -377,22 +377,27 @@ fn wildcard_test_flags_then_complete(
+@@ -377,22 +377,24 @@ fn wildcard_test_flags_then_complete(
          }
      }
  
@@ -163,13 +164,10 @@ index e668782c7..25ae9d205 100644
 +    // the cell is forced. None = d_type unknown and lstat() failed.
 +    // REBASE: anchor is `let is_link: bool = match entry.is_possible_link()` inside the
 +    // `if expand_flags.gen_descriptions` block in wildcard_test_flags_then_complete.
-+    let is_link = LazyCell::new(|| match entry.is_possible_link() {
-+        Some(n) => Some(n),
-+        None => {
-+            // We do not know it's a link from the d_type,
-+            // so we will have to do an lstat().
-+            filepath_stat.as_ref().ok().map(|md| md.is_symlink())
-+        }
++    let is_link = LazyCell::new(|| {
++        entry
++            .is_possible_link()
++            .or_else(|| filepath_stat.as_ref().ok().map(|md| md.is_symlink()))
 +    });
 +
      // Compute the description.
@@ -194,7 +192,7 @@ index e668782c7..25ae9d205 100644
          };
          // If we have executables_only, we already checked waccess above,
          // so we tell file_get_desc that this file is definitely executable so it can skip the check.
-@@ -409,9 +414,19 @@ fn wildcard_test_flags_then_complete(
+@@ -409,9 +411,19 @@ fn wildcard_test_flags_then_complete(
      };
      let desc_func: Option<&dyn Fn(&wstr) -> WString> = Some(&desc_func);
  
@@ -215,7 +213,7 @@ index e668782c7..25ae9d205 100644
      } else {
          Cow::Borrowed(filename)
      };
-@@ -969,6 +984,15 @@ mod expander {
+@@ -969,6 +981,15 @@ mod expander {
                      let unique_hierarchy = self.descend_unique_hierarchy(&mut abs_path);
                      if !unique_hierarchy.is_empty() {
                          for c in self.resolved_completions[before..after].iter_mut() {
@@ -226,7 +224,7 @@ index e668782c7..25ae9d205 100644
 +                            // REBASE: anchor is the `c.completion.push_utfstr(&unique_hierarchy)`
 +                            // loop in try_add_completion_result.
 +                            if !c.completion.ends_with('/') {
-+                                c.completion.push_utfstr(L!("/"));
++                                c.completion.push('/');
 +                            }
                              c.completion.push_utfstr(&unique_hierarchy);
                          }
