@@ -1,14 +1,15 @@
-From 189aae115b95f11a6c88b227f4960686973fad01 Mon Sep 17 00:00:00 2001
+From 57412be848ac9f8fc9de3259a44e49fc74310c31 Mon Sep 17 00:00:00 2001
 From: MidAutumnMoon <me@418.im>
-Date: Fri, 9 Oct 2026 21:37:46 +0800
-Subject: [PATCH 1/4] wildcard: no trailing slash for symlink-to-dir
- completions
+Date: Fri, 9 Oct 2026 22:01:37 +0800
+Subject: [PATCH 1/2] wildcard: no slash or space for symlink-to-dir completions
 
 When tab-completing a path whose final component is itself a symlink to
-a directory, do not append "/" so e.g. `rm result` (nix out-link)
-completes ready to run. Real directories keep the slash and its descent
-behavior. The is_link check uses d_type with an lstat fallback and
-falls back to stock behavior when neither is available.
+a directory, append neither "/" nor a trailing space (WantsSuffix::No)
+so the cursor lands directly after the name: Enter runs it (rm result),
+"/" descends (./result/bin/app), and space continues the command. Real
+directories keep the slash and its descent behavior. The is_link check
+uses d_type with an lstat fallback and falls back to stock behavior when
+neither is available.
 
 Companion fix: the cd-autosuggestion hierarchy push inserts the missing
 slash for slash-less completions, keeping real-dir autosuggestions
@@ -17,16 +18,54 @@ byte-identical and symlink-dir ones sane (result/sub/, not resultsub/).
 Fork patch; upstream wontfix (fish-shell #1329 #3253 #6576 #10425).
 See FISH-FORK markers at each hunk.
 ---
- src/complete.rs | 16 ++++++++++++++++
- src/expand.rs   | 30 ++++++++++++++++++++++++++++++
- src/wildcard.rs | 45 ++++++++++++++++++++++++++++++++-------------
- 3 files changed, 78 insertions(+), 13 deletions(-)
+ src/complete.rs | 40 +++++++++++++++++++++++++++++++++++++++
+ src/expand.rs   | 30 +++++++++++++++++++++++++++++
+ src/wildcard.rs | 50 ++++++++++++++++++++++++++++++++++++-------------
+ 3 files changed, 107 insertions(+), 13 deletions(-)
 
 diff --git a/src/complete.rs b/src/complete.rs
-index 806d83e07..6c66492ef 100644
+index 806d83e07..9bb777f9c 100644
 --- a/src/complete.rs
 +++ b/src/complete.rs
-@@ -3350,6 +3350,15 @@ macro_rules! perform_one_completion_cd_test {
+@@ -2866,6 +2866,13 @@ mod tests {
+             std::fs::write(r"test/complete_test/cwd-for-colon/test-file-in-cwd", []).unwrap();
+         }
+         std::fs::write(r"test/complete_test/equal=abc", []).unwrap();
++        // FISH-FORK: symlink-to-dir fixture for the applies-as assertions below.
++        #[cfg(not(cygwin))]
++        {
++            std::fs::create_dir_all("test/complete_test/target").unwrap();
++            let _ = std::fs::remove_file("test/complete_test/sym");
++            std::os::unix::fs::symlink("target", "test/complete_test/sym").unwrap();
++        }
+         // On MSYS, the executable bit cannot be set manually, is set automatically
+         // based on the file content/type. So make it a shell script
+         std::fs::write("test/complete_test/testfile", "#!/bin/sh").unwrap();
+@@ -2992,6 +2999,23 @@ mod tests {
+             "touch test/complete_test/{something,testfile",
+         );
+ 
++        // FISH-FORK: a symlink-to-dir completes with neither slash nor space (cursor
++        // directly after the name: Enter runs `rm result`, `/` descends); a real dir
++        // keeps the stock slash-and-no-space.
++        #[cfg(not(cygwin))]
++        {
++            unique_completion_applies_as!(
++                "echo test/complete_test/sy",
++                "m",
++                "echo test/complete_test/sym",
++            );
++            unique_completion_applies_as!(
++                "echo test/complete_test/targe",
++                "t/",
++                "echo test/complete_test/target/",
++            );
++        }
++
+         // Brackets - see #5831
+         unique_completion_applies_as!(
+             "touch test/complete_test/bracket[",
+@@ -3350,6 +3374,15 @@ mod tests {
                  .unwrap();
          }
  
@@ -42,7 +81,7 @@ index 806d83e07..6c66492ef 100644
          let wd = "test/autosuggest_test";
  
          let mut vars = PwdEnvironment::default();
-@@ -3367,6 +3376,13 @@ macro_rules! perform_one_completion_cd_test {
+@@ -3367,6 +3400,13 @@ mod tests {
          perform_one_autosuggestion_cd_test!("cd test/autosuggest_test/2", "foo  bar/", &vars);
          perform_one_autosuggestion_cd_test!("cd \"test/autosuggest_test/2", "foo  bar/", &vars);
          perform_one_autosuggestion_cd_test!("cd 'test/autosuggest_test/2", "foo  bar/", &vars);
@@ -60,7 +99,7 @@ diff --git a/src/expand.rs b/src/expand.rs
 index 5403518c8..adb14666e 100644
 --- a/src/expand.rs
 +++ b/src/expand.rs
-@@ -1807,6 +1807,7 @@ macro_rules! expand_test {
+@@ -1807,6 +1807,7 @@ mod tests {
          // aaa
          // aaa2
          //    x
@@ -68,7 +107,7 @@ index 5403518c8..adb14666e 100644
          std::fs::create_dir_all("test/fish_expand_test/").unwrap();
          std::fs::create_dir_all("test/fish_expand_test/bb/").unwrap();
          std::fs::create_dir_all("test/fish_expand_test/baz/").unwrap();
-@@ -1824,6 +1825,16 @@ macro_rules! expand_test {
+@@ -1824,6 +1825,16 @@ mod tests {
          std::fs::write("test/fish_expand_test/lol/nub/zzz", []).unwrap();
          std::fs::write("test/fish_expand_test/aaa2/x", []).unwrap();
  
@@ -85,7 +124,7 @@ index 5403518c8..adb14666e 100644
          // This is checking that .* does NOT match . and ..
          // (https://github.com/fish-shell/fish-shell/issues/270). But it does have to match literal
          // components (e.g. "./*" has to match the same as "*".
-@@ -1940,6 +1951,25 @@ macro_rules! expand_test {
+@@ -1940,6 +1951,25 @@ mod tests {
              "Case insensitive test did the wrong thing"
          );
  
@@ -112,7 +151,7 @@ index 5403518c8..adb14666e 100644
              "test/fish_expand_test/bb/yyy",
              for_completions,
 diff --git a/src/wildcard.rs b/src/wildcard.rs
-index e668782c7..f7ad6006a 100644
+index e668782c7..25ae9d205 100644
 --- a/src/wildcard.rs
 +++ b/src/wildcard.rs
 @@ -377,22 +377,27 @@ fn wildcard_test_flags_then_complete(
@@ -155,21 +194,28 @@ index e668782c7..f7ad6006a 100644
          };
          // If we have executables_only, we already checked waccess above,
          // so we tell file_get_desc that this file is definitely executable so it can skip the check.
-@@ -409,7 +414,12 @@ fn wildcard_test_flags_then_complete(
+@@ -409,9 +414,19 @@ fn wildcard_test_flags_then_complete(
      };
      let desc_func: Option<&dyn Fn(&wstr) -> WString> = Some(&desc_func);
  
--    let filename = if entry.is_dir() {
-+    // FISH-FORK: no `/` when the final component is itself a symlink to a directory
-+    // (`rm result<tab>` must complete to `rm result ` so the link can be deleted);
-+    // real directories keep the slash. Upstream wontfix; see FORK-NOTES.md.
++    // FISH-FORK: no `/` when the final component is itself a symlink to a directory;
++    // real directories keep the slash. The cursor lands directly after the name:
++    // type `/` to descend (`./result/bin/app`), Enter to run (`rm result`), space to
++    // continue the command. Upstream wontfix; see FORK-NOTES.md.
 +    // REBASE: anchor is the `// Append a / if this is a directory` comment in
 +    // wildcard_test_flags_then_complete.
-+    let filename = if entry.is_dir() && !is_link.unwrap_or(false) {
+     let filename = if entry.is_dir() {
          flags.wants_suffix = WantsSuffix::No;
-         Cow::Owned(filename.to_owned() + L!("/"))
+-        Cow::Owned(filename.to_owned() + L!("/"))
++        if is_link.unwrap_or(false) {
++            Cow::Borrowed(filename)
++        } else {
++            Cow::Owned(filename.to_owned() + L!("/"))
++        }
      } else {
-@@ -969,6 +979,15 @@ fn try_add_completion_result(
+         Cow::Borrowed(filename)
+     };
+@@ -969,6 +984,15 @@ mod expander {
                      let unique_hierarchy = self.descend_unique_hierarchy(&mut abs_path);
                      if !unique_hierarchy.is_empty() {
                          for c in self.resolved_completions[before..after].iter_mut() {
@@ -186,5 +232,5 @@ index e668782c7..f7ad6006a 100644
                          }
                      }
 -- 
-2.55.0
+2.56.1
 

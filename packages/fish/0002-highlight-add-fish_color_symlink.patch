@@ -1,7 +1,7 @@
 From e92f9f1aa343c2b668d40797fa50137fde9afaf4 Mon Sep 17 00:00:00 2001
 From: MidAutumnMoon <me@418.im>
 Date: Fri, 9 Oct 2026 21:37:54 +0800
-Subject: [PATCH 2/4] highlight: add fish_color_symlink
+Subject: [PATCH 2/2] highlight: add fish_color_symlink
 
 Mark argument tokens whose final path component is a symlink (dangling
 ones included) with a new HighlightSpec::symlink bit, resolved through
