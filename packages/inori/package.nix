@@ -50,6 +50,7 @@ tsuki.rust.buildRustPackage {
                 buildPlatform.canExecute hostPlatform;
         in /* sh */ ''
             makeBinaryWrapper "$out/bin/derputils" "$out/bin/,?" \
+                --unset RUST_LOG \
                 --add-flag hops
 
             ${lib.optionalString canExe ''
