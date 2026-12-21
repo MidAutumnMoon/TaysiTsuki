@@ -19,7 +19,6 @@ ino_cli = "0.5.0"
 niri-ipc = "=26.4.0"
 
 [profile.release]
-lto = "thin"
 strip = "debuginfo"
 
 [profile.release.build-override]
