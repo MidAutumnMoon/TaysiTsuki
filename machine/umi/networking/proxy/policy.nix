@@ -304,6 +304,8 @@ in rec {
                 "xiachufang.com"
                 "chiphell.com"
                 "modelscope.net"
+                "zkobjects.com"
+                "antdigital.com"
             ];
             outbound = __outs.direct.tag;
         }
