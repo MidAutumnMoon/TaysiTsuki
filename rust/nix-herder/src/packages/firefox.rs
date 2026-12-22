@@ -360,13 +360,15 @@ mod tests {
 
     #[test]
     fn extracts_linux_sources_from_sha256sums() {
-        let sums = format!(
-            "03f6db13149483d32cc032f3688f26ca81a6a8d1b158debc56c0c8d270b79cac  jsshell/jsshell-linux-x86_64.zip\n\
-             {AARCH64_HEX}  linux-aarch64/en-US/firefox-161.0.1.tar.xz\n\
-             7a5553578f0ffd7952813a7a2d8a4da46b7eedced055e7e88cad13c4a9776b77  linux-aarch64/fi/firefox-161.0.1.tar.xz\n\
-             {X86_64_HEX}  linux-x86_64/en-US/firefox-161.0.1.tar.xz\n\
-             7e9ef064f02fd972d5676cecdffbd07e729647cdd1cd80c12e7028ef7a865495  update/linux-x86_64/en-US/firefox-161.0-161.0.1.partial.mar\n"
-        );
+        use indoc::formatdoc;
+
+        let sums = formatdoc! {"
+            03f6db13149483d32cc032f3688f26ca81a6a8d1b158debc56c0c8d270b79cac  jsshell/jsshell-linux-x86_64.zip
+            {AARCH64_HEX}  linux-aarch64/en-US/firefox-161.0.1.tar.xz
+            7a5553578f0ffd7952813a7a2d8a4da46b7eedced055e7e88cad13c4a9776b77  linux-aarch64/fi/firefox-161.0.1.tar.xz
+            {X86_64_HEX}  linux-x86_64/en-US/firefox-161.0.1.tar.xz
+            7e9ef064f02fd972d5676cecdffbd07e729647cdd1cd80c12e7028ef7a865495  update/linux-x86_64/en-US/firefox-161.0-161.0.1.partial.mar
+        "};
 
         let sources = parse_sha256sums(&sums, "161.0.1").unwrap();
         let release = Release {
@@ -400,11 +402,11 @@ mod tests {
         );
         parse_sha256sums(&missing_arch, "161.0.1").unwrap_err();
 
-        let duplicate = format!(
-            "{X86_64_HEX}  linux-x86_64/en-US/firefox-161.0.1.tar.xz\n\
-             {X86_64_HEX}  linux-x86_64/en-US/firefox-161.0.1.tar.xz\n\
-             {AARCH64_HEX}  linux-aarch64/en-US/firefox-161.0.1.tar.xz\n"
-        );
+        let duplicate = formatdoc! {"
+            {X86_64_HEX}  linux-x86_64/en-US/firefox-161.0.1.tar.xz
+            {X86_64_HEX}  linux-x86_64/en-US/firefox-161.0.1.tar.xz
+            {AARCH64_HEX}  linux-aarch64/en-US/firefox-161.0.1.tar.xz
+        "};
         parse_sha256sums(&duplicate, "161.0.1").unwrap_err();
     }
 }

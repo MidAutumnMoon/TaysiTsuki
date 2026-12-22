@@ -321,14 +321,28 @@ mod tests {
         version: &str,
         filename: &str,
     ) -> String {
-        format!(
-            "%FILENAME%\n{filename}\n\n\
-             %NAME%\n{name}\n\n\
-             %VERSION%\n{version}\n\n\
-             %PROVIDES%\nWIREGUARD-MODULE\nKSMBD-MODULE\n\n\
-             %SHA256SUM%\n{KERNEL_SHA256}\n\n\
-             %ARCH%\nx86_64_v3\n"
-        )
+        use indoc::formatdoc;
+
+        formatdoc! {"
+            %FILENAME%
+            {filename}
+
+            %NAME%
+            {name}
+
+            %VERSION%
+            {version}
+
+            %PROVIDES%
+            WIREGUARD-MODULE
+            KSMBD-MODULE
+
+            %SHA256SUM%
+            {KERNEL_SHA256}
+
+            %ARCH%
+            x86_64_v3
+        "}
     }
 
     fn repository_archive(entries: &[(&str, &str)]) -> Vec<u8> {
@@ -354,6 +368,8 @@ mod tests {
 
     #[test]
     fn selects_kernel_from_files_archive() {
+        use indoc::indoc;
+
         // Real pacman .files archives list `<dir>/files` before `<dir>/desc`.
         let other_desc = package_description(
             "some-other-pkg",
@@ -370,12 +386,16 @@ mod tests {
             "7.3.8-1",
             "linux-cachyos-7.3.8-1-x86_64_v3.pkg.tar.zst",
         );
-        let headers_files = "%FILES%\n\
-             usr/lib/modules/7.3.8-1-cachyos/build/.config\n";
-        let kernel_files = "%FILES%\n\
-             usr/\n\
-             usr/lib/modules/7.3.8-1-cachyos/modules.order\n\
-             usr/lib/modules/7.3.8-1-cachyos/vmlinuz\n";
+        let headers_files = indoc! {"
+            %FILES%
+            usr/lib/modules/7.3.8-1-cachyos/build/.config
+        "};
+        let kernel_files = indoc! {"
+            %FILES%
+            usr/
+            usr/lib/modules/7.3.8-1-cachyos/modules.order
+            usr/lib/modules/7.3.8-1-cachyos/vmlinuz
+        "};
 
         let bytes = repository_archive(&[
             ("some-other-pkg-1-1/desc", &other_desc),

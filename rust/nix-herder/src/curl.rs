@@ -50,6 +50,8 @@ pub fn parallel_head_status(
     urls: &[String],
     max_parallel: usize,
 ) -> Result<Vec<u16>> {
+    use indoc::formatdoc;
+
     if urls.is_empty() {
         return Ok(Vec::new());
     }
@@ -58,12 +60,12 @@ pub fn parallel_head_status(
         .enumerate()
         .map(|(index, url)| {
             let escaped = escape_config(url);
-            format!(
-                "url = \"{escaped}\"\n\
-                 head\n\
-                 output = \"/dev/null\"\n\
-                 write-out = \"{index} %{{http_code}}\\n\"\n"
-            )
+            formatdoc! {r#"
+                url = "{escaped}"
+                head
+                output = "/dev/null"
+                write-out = "{index} %{{http_code}}\n"
+            "#}
         })
         .collect::<Vec<_>>()
         .join("next\n");

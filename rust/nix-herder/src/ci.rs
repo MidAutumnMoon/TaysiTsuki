@@ -139,17 +139,23 @@ fn eval_targets(
         targets: &'input [&'input str],
     }
 
+    use indoc::indoc;
+
     nix::eval_flake(
         root,
         &EvalArgs {
             system,
             targets: attr_paths,
         },
-        "let pkgs = flake.packages.${args.system}; \
-         in { \
-           outPaths = map (attrPath: (pkgs.lib.getAttrFromPath (pkgs.lib.splitString \".\" attrPath) pkgs).outPath) args.targets; \
-           hostnames = builtins.attrNames flake.nixosConfigurations; \
-         }",
+        indoc! {r#"
+            let
+              pkgs = flake.packages.${args.system};
+            in
+            {
+              outPaths = map (attrPath: (pkgs.lib.getAttrFromPath (pkgs.lib.splitString "." attrPath) pkgs).outPath) args.targets;
+              hostnames = builtins.attrNames flake.nixosConfigurations;
+            }
+        "#},
     )
     .context("Failed to evaluate CI plan")
 }

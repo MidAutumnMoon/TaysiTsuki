@@ -89,6 +89,8 @@ where
     Args: Serialize,
     Out: DeserializeOwned,
 {
+    use indoc::formatdoc;
+
     #[derive(Serialize)]
     struct FlakeInput<'input, InputArgs> {
         root: &'input str,
@@ -110,12 +112,14 @@ where
         .context("Failed to write nix eval input")?;
     input_file.flush()?;
 
-    let expression = format!(
-        "let input = builtins.fromJSON (builtins.readFile (builtins.getEnv \"{EVAL_INPUT_ENV}\")); \
-         flake = builtins.getFlake input.root; \
-         args = input.args; \
-         in {body}"
-    );
+    let expression = formatdoc! {r#"
+        let
+          input = builtins.fromJSON (builtins.readFile (builtins.getEnv "{EVAL_INPUT_ENV}"));
+          flake = builtins.getFlake input.root;
+          args = input.args;
+        in
+        {body}
+    "#};
 
     debug!("Run nix eval");
     trace!(%expression, "nix eval expression");
@@ -140,6 +144,8 @@ pub fn compute_fixed_output_hash(
     derivation_subpath: &str,
     candidate: &Pin,
 ) -> Result<SriHash> {
+    use indoc::indoc;
+
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
     struct FixedOutputArgs<'input> {
@@ -159,10 +165,14 @@ pub fn compute_fixed_output_hash(
             derivation_subpath,
             pin: &probe_pin,
         },
-        "let pkgs = flake.packages.${builtins.currentSystem}; \
-         pin = pkgs.tsuki.mkPin args.pin; \
-         pkg = (pkgs.lib.getAttrFromPath (pkgs.lib.splitString \".\" args.attrPath) pkgs).override { inherit pin; }; \
-         in (pkgs.lib.getAttrFromPath (pkgs.lib.splitString \".\" args.derivationSubpath) pkg).drvPath",
+        indoc! {r#"
+            let
+              pkgs = flake.packages.${builtins.currentSystem};
+              pin = pkgs.tsuki.mkPin args.pin;
+              pkg = (pkgs.lib.getAttrFromPath (pkgs.lib.splitString "." args.attrPath) pkgs).override { inherit pin; };
+            in
+            (pkgs.lib.getAttrFromPath (pkgs.lib.splitString "." args.derivationSubpath) pkg).drvPath
+        "#},
     )
     .with_context(|| format!("Failed to evaluate {attr_path}.{derivation_subpath}"))?;
     debug!(%derivation_path, "Evaluated FOD drvPath");
@@ -348,15 +358,17 @@ mod tests {
 
     #[test]
     fn extracts_only_matching_fod_mismatch() {
+        use indoc::indoc;
+
         let derivation_path = "/nix/store/f9i6-caddy-go-modules.drv";
-        let stderr = "\
-error: hash mismatch in fixed-output derivation '/nix/store/other-dep.drv':
-         specified: sha256-AAAA
-            got:    sha256-wrong=
-error: hash mismatch in fixed-output derivation '\x1b[35;1m/nix/store/f9i6-caddy-go-modules.drv\x1b[0m':
-         specified: \x1b[35;1msha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\x1b[0m
-            got:    \x1b[35;1msha256-right=\x1b[0m
-";
+        let stderr = indoc! {"
+            error: hash mismatch in fixed-output derivation '/nix/store/other-dep.drv':
+                     specified: sha256-AAAA
+                        got:    sha256-wrong=
+            error: hash mismatch in fixed-output derivation '\x1b[35;1m/nix/store/f9i6-caddy-go-modules.drv\x1b[0m':
+                     specified: \x1b[35;1msha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\x1b[0m
+                        got:    \x1b[35;1msha256-right=\x1b[0m
+        "};
         assert_eq!(
             extract_mismatch_hash(stderr, derivation_path).as_deref(),
             Some("sha256-right=")

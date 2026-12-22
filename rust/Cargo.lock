@@ -548,6 +548,7 @@ dependencies = [
  "base64",
  "fs-err",
  "hex",
+ "indoc",
  "ino_cli",
  "ino_tracing",
  "rayon",

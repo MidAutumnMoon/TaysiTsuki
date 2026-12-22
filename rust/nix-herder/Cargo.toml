@@ -10,6 +10,7 @@ anyhow.workspace = true
 base64 = "0.23.1"
 fs-err.workspace = true
 hex = "0.4.3"
+indoc = "2.0.9"
 ino_cli.workspace = true
 ino_tracing = "1.0.0"
 rayon = "1.11.0"
