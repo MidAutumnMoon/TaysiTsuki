@@ -67,16 +67,16 @@
       }
     },
     "inori": {
-      "version": "0-unstable-2026-12-21",
+      "version": "0-unstable-2026-12-22",
       "src": {
         "fetcher": "github",
         "owner": "MidAutumnMoon",
         "repo": "InOri",
-        "rev": "e2cbbefb6c3570cc8f33072dce4dec14956c7882",
-        "hash": "sha256-6IotzINGSWH7wPTUXG5UxWASDnPa5lXxbzATiWLDR/4="
+        "rev": "cf4b48039a42ed1d2e2f61a611612a2a1dc6f131",
+        "hash": "sha256-+9vBs8oMzsnA/xjz76857exp9HTZ34pSKsV7Qgz9SAw="
       },
       "hashes": {
-        "cargoHash": "sha256-4OQGJu/6sPZDcEjt69GEpOPdkAjn/1CyptMAGm1lRjE="
+        "cargoHash": "sha256-Rx+THuu2NsuilRZl7PEmYKE/bCx2Ush6g9FiBEwmnNk="
       }
     },
     "kache": {
@@ -88,13 +88,13 @@
       }
     },
     "magpie": {
-      "version": "0.1.7072",
+      "version": "0.1.7117",
       "src": {
         "fetcher": "github",
         "owner": "yetone",
         "repo": "magpie",
-        "tag": "v0.1.7072",
-        "hash": "sha256-bZvP12rHqy36e2IsyF2H54DkbVtehI5HvjpTZ9dNbbE="
+        "tag": "v0.1.7117",
+        "hash": "sha256-HTii7mNvwMbgbW0ejAzp0jOWGQtLUlR9A7zPp73V0Kg="
       },
       "hashes": {
         "vendorHash": "sha256-abIR7/UhljflfPlRyKOJRUlT2VRpG/ytAW1ADlv4GSU="
@@ -138,11 +138,11 @@
       }
     },
     "omp": {
-      "version": "19.8.9",
+      "version": "19.8.10",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.8.9/omp-linux-x64",
-        "hash": "sha256-nnvBIXmG7b9AwBP6ibQbztO4vv1Ce6znNtCqdEFRCOk="
+        "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.8.10/omp-linux-x64",
+        "hash": "sha256-hEQI71pMwMJpsgQw/XUx2FWr04vFMPMRgYlTMCM/vew="
       }
     },
     "peerbanhelper": {
