@@ -1,14 +1,15 @@
-From 0d0ecb638b315d84182341d8dfd00496815edc81 Mon Sep 17 00:00:00 2001
+From 29962540120fc51a20c0eab7dc2a5218262c0c72 Mon Sep 17 00:00:00 2001
 From: MidAutumnMoon <me@418.im>
 Date: Fri, 9 Oct 2026 21:37:54 +0800
 Subject: [PATCH 2/2] highlight: add fish_color_symlink
 
 Mark argument tokens whose final path component is a symlink (dangling
 ones included) with a new HighlightSpec::symlink bit, resolved through
-the fish_color_symlink variable after the valid_path merge so a set
-variable wins on symlink characters. Unset applies the built-in default
-"magenta --underline=dashed" (zero config); an empty value parses to a
-no-op face and restores stock rendering.
+the fish_color_symlink variable after the valid_path merge via shared
+apply_face (honoring --reset, matching fish_color_valid_path in 4.10.0)
+so a set variable wins on symlink characters. Unset applies the built-in
+default "magenta --underline=dashed" (zero config); an empty value
+parses to a no-op face and restores stock rendering.
 
 is_potential_path returns PathTest { is_path, is_symlink } with
 lstat/d_type semantics only, so the signal never follows the link and is
@@ -19,11 +20,11 @@ Fork patch; no shell upstream highlights symlinks on the command line.
 See FISH-FORK markers at each hunk.
 ---
  src/highlight/file_tester.rs | 404 ++++++++++++++++++++++-------------
- src/highlight/highlight.rs   | 212 +++++++++++++++---
- 2 files changed, 447 insertions(+), 169 deletions(-)
+ src/highlight/highlight.rs   | 266 ++++++++++++++++++++---
+ 2 files changed, 498 insertions(+), 172 deletions(-)
 
 diff --git a/src/highlight/file_tester.rs b/src/highlight/file_tester.rs
-index c4718027d..33a569cd2 100644
+index c471802..3ce500b 100644
 --- a/src/highlight/file_tester.rs
 +++ b/src/highlight/file_tester.rs
 @@ -8,7 +8,9 @@ use crate::{
@@ -42,8 +43,8 @@ index c4718027d..33a569cd2 100644
  pub struct IsErr;
  
 +// FISH-FORK: `is_symlink` (lstat-style: final component only, dangling links included)
-+// restores in highlighting the symlink signal this fork's completions drop
-+// (FORK-NOTES.md). Rebase: anchor is the `-> bool` signature of is_potential_path below.
++// restores in highlighting the symlink signal this fork's completions drop.
++// Rebase: anchor is the `-> bool` signature of is_potential_path below.
 +#[derive(Debug, Copy, Clone, Default, PartialEq, Eq)]
 +pub struct PathTest {
 +    pub is_path: bool,
@@ -213,7 +214,7 @@ index c4718027d..33a569cd2 100644
      flags.for_cd = true;
 -    is_potential_path(path, at_cursor, &directories, ctx, flags)
 +    // FISH-FORK: cd paths deliberately skip the symlink bit; only regular arguments
-+    // feed fish_color_symlink (FORK-NOTES.md).
++    // feed fish_color_symlink.
 +    is_potential_path(path, at_cursor, &directories, ctx, flags).is_path
  }
  
@@ -592,7 +593,7 @@ index c4718027d..33a569cd2 100644
      }
  }
 diff --git a/src/highlight/highlight.rs b/src/highlight/highlight.rs
-index 9f810bd3e..f801bc2ae 100644
+index 680c60e..244efca 100644
 --- a/src/highlight/highlight.rs
 +++ b/src/highlight/highlight.rs
 @@ -20,7 +20,9 @@ use crate::{
@@ -606,13 +607,16 @@ index 9f810bd3e..f801bc2ae 100644
      threads::assert_is_background_thread,
      tokenizer::{PipeOrRedir, variable_assignment_equals_pos},
  };
-@@ -185,22 +187,51 @@ impl HighlightColorResolver {
+@@ -185,25 +187,55 @@ impl HighlightColorResolver {
          }
  
          // Handle modifiers.
 +        // FISH-FORK: shared overlay helper for valid_path and fish_color_symlink below.
 +        // Rebase: anchor is the `if highlight.valid_path` block in resolve_spec_uncached.
 +        fn apply_face(face: &mut TextFace, overlay: SpecifiedTextFace) {
++            if overlay.reset {
++                *face = TextFace::terminal_default();
++            }
 +            if let Some(fg) = overlay.fg {
 +                face.fg = fg;
 +            }
@@ -628,6 +632,9 @@ index 9f810bd3e..f801bc2ae 100644
          if highlight.valid_path {
              if let Some(valid_path_var) = vars.get(L!("fish_color_valid_path")) {
 -                let valid_path_face = parse_text_face(valid_path_var.as_list());
+-                if valid_path_face.reset {
+-                    face = TextFace::terminal_default();
+-                }
 -                if let Some(fg) = valid_path_face.fg {
 -                    face.fg = fg;
 -                }
@@ -642,13 +649,14 @@ index 9f810bd3e..f801bc2ae 100644
              }
          }
  
-+        // FISH-FORK: fish_color_symlink (see FORK-NOTES.md). Merged after valid_path so
-+        // a set variable wins on symlink characters; set-empty parses to a no-op face,
-+        // i.e. stock rendering.
++        // FISH-FORK: fish_color_symlink. Merged after valid_path so a set variable wins on
++        // symlink characters; set-empty parses to a no-op face, i.e. stock rendering.
 +        // Rebase: anchor is the valid_path merge above in resolve_spec_uncached.
 +        if highlight.symlink {
-+            // Built-in default ("magenta --underline=dashed"); must match FORK-NOTES.md
-+            // (pinned by test_highlighting_symlink).
++            // Built-in default ("magenta --underline=dashed", pinned by test_highlighting_symlink).
++            // Dashed avoids colliding with plain (valid_path), curly (kitty links), and dotted
++            // (foot/VTE links); magenta is unused in fish's default theme and stays distinct from
++            // cyan params and yellow quotes under common color-blindness types.
 +            const DEFAULT_SYMLINK_FACE: SpecifiedTextFace = SpecifiedTextFace {
 +                fg: Some(Color::Named { idx: 5 }), // magenta
 +                bg: None,
@@ -669,7 +677,7 @@ index 9f810bd3e..f801bc2ae 100644
          if highlight.force_underline {
              face.style
                  .inject_underline(ResettableStyle::On(UnderlineStyle::Single));
-@@ -944,24 +975,31 @@ impl<'src, 'wd, 'ctx> Highlighter<'src, 'wd, 'ctx> {
+@@ -952,24 +984,31 @@ impl<'src, 'wd, 'ctx> Highlighter<'src, 'wd, 'ctx> {
              .cursor
              .is_some_and(|c| source_range.contains_inclusive(c));
          let token = arg.source(self.buff).to_owned();
@@ -713,17 +721,16 @@ index 9f810bd3e..f801bc2ae 100644
          }
      }
  
-@@ -1323,6 +1361,9 @@ pub struct HighlightSpec {
+@@ -1370,6 +1409,8 @@ pub struct HighlightSpec {
      pub foreground: HighlightRole,
      pub background: HighlightRole,
      pub valid_path: bool,
-+    // FISH-FORK: fish_color_symlink support (FORK-NOTES.md). Rebase: anchor is the
-+    // valid_path field.
++    // FISH-FORK: fish_color_symlink support. Rebase: anchor is the valid_path field.
 +    pub symlink: bool,
      pub force_underline: bool,
  }
  
-@@ -1849,6 +1890,129 @@ mod tests {
+@@ -1940,6 +1981,177 @@ mod tests {
          });
      }
  
@@ -848,6 +855,54 @@ index 9f810bd3e..f801bc2ae 100644
 +                stock_resolver.resolve_spec(&plain_param, vars)
 +            );
 +        }
++
++        // `--reset` clears inherited attributes (e.g. `--dim`, `--bold`) before applying the overlay.
++        vars.set(
++            L!("fish_color_param"),
++            EnvSetMode::new_at_early_startup(EnvMode::LOCAL),
++            vec![
++                L!("cyan").to_owned(),
++                L!("--dim").to_owned(),
++                L!("--bold").to_owned(),
++            ],
++        );
++        vars.set(
++            L!("fish_color_valid_path"),
++            EnvSetMode::new_at_early_startup(EnvMode::LOCAL),
++            vec![
++                L!("--reset").to_owned(),
++                L!("green").to_owned(),
++                L!("--bold").to_owned(),
++            ],
++        );
++        let bold_green_face =
++            parse_text_face_for_highlight(&vars.get(L!("fish_color_valid_path")).unwrap()).unwrap();
++        vars.set(
++            L!("fish_color_symlink"),
++            EnvSetMode::new_at_early_startup(EnvMode::LOCAL),
++            vec![
++                L!("--reset").to_owned(),
++                L!("magenta").to_owned(),
++                L!("--underline=dashed").to_owned(),
++            ],
++        );
++        let mut reset_resolver = HighlightColorResolver::new();
++        for i in [5, 13] {
++            assert_eq!(reset_resolver.resolve_spec(&colors[i], vars), symlink_face);
++        }
++        assert_eq!(reset_resolver.resolve_spec(&colors[22], vars), bold_green_face);
++
++        // Set-empty opt-out preserves `valid_path`'s reset face on `linkdir`.
++        vars.set(
++            L!("fish_color_symlink"),
++            EnvSetMode::new_at_early_startup(EnvMode::LOCAL),
++            vec![L!("").to_owned()],
++        );
++        let mut reset_opt_out_resolver = HighlightColorResolver::new();
++        assert_eq!(
++            reset_opt_out_resolver.resolve_spec(&colors[5], vars),
++            bold_green_face
++        );
 +    }
 +
      /// Tests that trailing spaces after a command don't inherit the underline formatting of the
