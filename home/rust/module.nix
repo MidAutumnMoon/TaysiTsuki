@@ -9,6 +9,7 @@ in
 {
 
     packages = with pkgs; [
+        tsuki.kache
         tsuki.rust.rust-analyzer
         tsuki.rust.toolchainForDev
         # for lld
@@ -21,15 +22,19 @@ in
 
     envvars = {
         CARGO_HOME = "${user.xdg.cache}/cargo";
+        RUSTC_WRAPPER = "kache";
     };
 
     xdg.cache."cargo/config.toml".text = /* toml */ ''
-        [build]
-        build-dir = "${user.xdg.cache}/cargo-build/{workspace-path-hash}"
-
         # Save some spaces for binaries.
         [profile.dev.package."*"]
         debug = false
+    '';
+
+    xdg.config."kache/config.toml".text = /* toml */ ''
+        [cache]
+        local_max_size = "50GiB"
+        daemon_idle_timeout_secs = 600
     '';
 
 }

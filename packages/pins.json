@@ -79,6 +79,14 @@
         "cargoHash": "sha256-4OQGJu/6sPZDcEjt69GEpOPdkAjn/1CyptMAGm1lRjE="
       }
     },
+    "kache": {
+      "version": "2.5.1",
+      "src": {
+        "fetcher": "url",
+        "url": "https://github.com/kunobi-ninja/kache/releases/download/v2.5.1/kache-x86_64-unknown-linux-musl.tar.gz",
+        "hash": "sha256-r4xPIFveZs9lDv012dkS+dYx46GcvkEIUGABhsudAPE="
+      }
+    },
     "magpie": {
       "version": "0.1.7072",
       "src": {

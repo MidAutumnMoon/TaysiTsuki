@@ -16,6 +16,7 @@ pub fn registry() -> Registry {
     // GitHub binary releases
     adblocklist(&mut registry);
     folia_major(&mut registry);
+    kache(&mut registry);
     metacubexd(&mut registry);
     monaspace(&mut registry);
     monstar(&mut registry);
@@ -77,6 +78,21 @@ fn folia_major(registry: &mut Registry) {
         }
         let asset = release
             .asset(&format!("folia-major-{version}-linux-x64.tar.gz"))?;
+        let pin = update.pin_asset(version, asset)?;
+        Ok(update.write_pin(pin, Some(&release.html_url)))
+    });
+}
+
+fn kache(registry: &mut Registry) {
+    registry.build("tsuki.kache", BuildCost::Trivial);
+    registry.update("kache", |update| {
+        let release = github::latest_release("kunobi-ninja", "kache")?;
+        let version = release.strip_tag("v")?;
+        if let Some(outcome) = update.check_version(version) {
+            return Ok(outcome);
+        }
+        let asset =
+            release.asset("kache-x86_64-unknown-linux-musl.tar.gz")?;
         let pin = update.pin_asset(version, asset)?;
         Ok(update.write_pin(pin, Some(&release.html_url)))
     });
