@@ -37,7 +37,7 @@ jobs:
         run: |
           echo "date=$( date '+%Y-%b-%d' )" >> "$GITHUB_OUTPUT"
           # Logs go to stderr, stdout is only the update summary.
-          RUST_LOG=info "$RUNNER_TEMP/nix-herder/bin/nix-herder" update \
+          RUST_LOG=trace "$RUNNER_TEMP/nix-herder/bin/nix-herder" update \
             > "$RUNNER_TEMP/summary.md"
 
       - name: Open PR
