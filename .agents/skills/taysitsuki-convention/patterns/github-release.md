@@ -1,13 +1,11 @@
-Use `stdenv.mkDerivation` + `autoPatchelfHook`.
-
-Helper function for fetching a single file from GitHub release:
+Use `stdenv.mkDerivation` + `autoPatchelfHook`:
 
 ```nix
-src = tsuki.fetchGitHubRelease {
-    owner = "...";
-    repo = "...";
-    tag = "${version}";
-    file = "example-linux-x86_64.tar.gz";
-    hash = "sha256-...";
-};
+{ lib, stdenv, pin, autoPatchelfHook }:
+
+stdenv.mkDerivation {
+    pname = "example";
+    inherit (pin) version src;
+    nativeBuildInputs = [ autoPatchelfHook ];
+}
 ```

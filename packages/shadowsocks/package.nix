@@ -3,24 +3,15 @@
     stdenv,
     tsuki,
 
-    fetchFromGitHub,
+    pin,
     pkg-config,
     aws-lc,
 }:
 
-tsuki.rust.buildRustPackage rec {
+tsuki.rust.buildRustPackage {
 
     pname = "shadowsocks-rust";
-    version = "1.25.0";
-
-    src = fetchFromGitHub {
-        owner = "shadowsocks";
-        repo = "shadowsocks-rust";
-        tag = "v${version}";
-        hash = "sha256-BS6tc/ac7zewfzYvGWf+OkYjNjBwOWYTumVtQpjWHdg=";
-    };
-
-    cargoHash = "sha256-Qx5l6LC2KBLX9I4R/spZyPo61GzDilkgH5LBjGgVCFA=";
+    inherit (pin) version src cargoHash;
 
     nativeBuildInputs = [ pkg-config ];
     buildInputs = [ aws-lc ];

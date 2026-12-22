@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::Path;
-use std::process::ExitCode;
 use std::str;
 
 use anyhow::Context as _;
@@ -11,74 +10,48 @@ use anyhow::ensure;
 use serde::Deserialize;
 use serde::Serialize;
 
-use crate::STALE_EXIT_CODE;
-use crate::change_description;
 use crate::curl;
-use crate::package_dir;
-use crate::read_json;
-use crate::sha256_hex_to_sri;
-use crate::write_json_if_changed;
+use crate::pin::SriHash;
+use crate::registry::Outcome;
+use crate::registry::Registry;
+use crate::registry::Update;
 
 const PACKAGE_NAME: &str = "linux-cachyos";
-pub const DEFAULT_PACKAGE_DIR: &str = "packages/cachyos";
-const RELEASE_FILE: &str = "release.json";
+const RELEASE_RELATIVE_PATH: &str = "packages/cachyos/release.json";
 const REPOSITORY: &str = "cachyos-v3";
 const ARCHITECTURE: &str = "x86_64_v3";
 const MIRROR_ORIGIN: &str = "https://cdn77.cachyos.org";
 const MAX_METADATA_BYTES: u64 = 16 * 1024 * 1024;
 
-pub fn check(package_dir_arg: Option<&Path>) -> Result<ExitCode> {
-    let directory = package_dir(package_dir_arg, DEFAULT_PACKAGE_DIR)?;
-    let pinned: Release = read_json(&directory.join(RELEASE_FILE))?;
-    let upstream = fetch_upstream()?;
-
-    if pinned == upstream {
-        println!("{} is up to date.", upstream.label());
-        Ok(ExitCode::SUCCESS)
-    } else {
-        println!(
-            "{}",
-            change_description(
-                &pinned.label(),
-                &upstream.label(),
-                "package",
-            )
-        );
-        Ok(ExitCode::from(STALE_EXIT_CODE))
-    }
+pub(super) fn register(registry: &mut Registry) {
+    registry.update("cachyos", update_package);
 }
 
-pub fn update(package_dir_arg: Option<&Path>, force: bool) -> Result<()> {
-    let directory = package_dir(package_dir_arg, DEFAULT_PACKAGE_DIR)?;
-    let release_path = directory.join(RELEASE_FILE);
-    let pinned: Release = read_json(&release_path)?;
-
-    eprintln!("Checking the {REPOSITORY} repository...");
+fn update_package(update: &Update<'_>) -> Result<Outcome> {
+    let pinned: Release = update.read_json(RELEASE_RELATIVE_PATH)?;
     let upstream = fetch_upstream()?;
 
-    if !force && pinned == upstream {
-        eprintln!("{} is already up to date.", upstream.label());
-        return Ok(());
+    if !update.force() && pinned == upstream {
+        return Ok(Outcome::up_to_date(upstream.label()));
+    }
+    if update.is_check() {
+        return Ok(Outcome::stale(pinned.label(), upstream.label()));
     }
 
-    let change_summary =
-        change_description(&pinned.label(), &upstream.label(), "package");
-
-    if write_json_if_changed(&release_path, &upstream)? {
-        eprintln!(
-            "Pinned {} (module directory {}).",
-            upstream.label(),
-            upstream.mod_dir_version,
-        );
-        println!("## CachyOS kernel\n\n{change_summary}");
+    let current_label = pinned.label();
+    let upstream_label = upstream.label();
+    let change_summary = if current_label == upstream_label {
+        format!(
+            "Refreshed `{upstream_label}` because the upstream package changed."
+        )
     } else {
-        eprintln!(
-            "Regenerated files are unchanged for {}.",
-            upstream.label()
-        );
-    }
-
-    Ok(())
+        format!("Updated `{current_label}` to `{upstream_label}`.")
+    };
+    Outcome::write_json(
+        RELEASE_RELATIVE_PATH,
+        &upstream,
+        format!("## CachyOS kernel\n\n{change_summary}"),
+    )
 }
 
 fn fetch_upstream() -> Result<Release> {
@@ -95,7 +68,7 @@ struct Release {
     package_version: String,
     mod_dir_version: String,
     filename: String,
-    hash: String,
+    hash: SriHash,
 }
 
 impl Release {
@@ -110,7 +83,7 @@ struct PackageDescription {
     version: String,
     architecture: String,
     filename: String,
-    hash: String,
+    hash: SriHash,
 }
 
 enum RepositoryEntry<'path> {
@@ -263,7 +236,7 @@ fn parse_package_description(bytes: &[u8]) -> Result<PackageDescription> {
     let name = name.context("Repository desc has no %NAME%")?;
     let checksum_hex =
         checksum.context("Repository desc has no %SHA256SUM%")?;
-    let hash = sha256_hex_to_sri(&checksum_hex)
+    let hash = SriHash::from_hex(&checksum_hex)
         .with_context(|| format!("Invalid %SHA256SUM% for {name}"))?;
     Ok(PackageDescription {
         name,
@@ -335,6 +308,7 @@ where
 #[expect(clippy::unwrap_used, reason = "Tests")]
 mod tests {
     use super::Release;
+    use super::SriHash;
     use super::select_kernel;
 
     const KERNEL_SHA256: &str =
@@ -418,7 +392,7 @@ mod tests {
                 mod_dir_version: "7.3.8-1-cachyos".to_owned(),
                 filename: "linux-cachyos-7.3.8-1-x86_64_v3.pkg.tar.zst"
                     .to_owned(),
-                hash: KERNEL_SRI.to_owned(),
+                hash: SriHash::parse(KERNEL_SRI).unwrap(),
             }
         );
 

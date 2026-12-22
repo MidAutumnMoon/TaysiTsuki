@@ -1,6 +1,4 @@
 use std::collections::BTreeMap;
-use std::path::Path;
-use std::process::ExitCode;
 use std::str;
 
 use anyhow::Context as _;
@@ -9,16 +7,15 @@ use anyhow::ensure;
 use serde::Deserialize;
 use serde::Serialize;
 
-use crate::STALE_EXIT_CODE;
-use crate::change_description;
 use crate::curl;
-use crate::package_dir;
-use crate::read_json;
-use crate::sha256_hex_to_sri;
-use crate::write_json_if_changed;
+use crate::pin::SriHash;
+use crate::registry::BuildCost;
+use crate::registry::Outcome;
+use crate::registry::Registry;
+use crate::registry::Update;
 
 const PACKAGE_NAME: &str = "firefox-bin";
-pub const DEFAULT_PACKAGE_DIR: &str = "packages/firefox-bin";
+const RELEASE_RELATIVE_PATH: &str = "packages/firefox-bin/release.json";
 const RELEASES_METADATA_URL: &str =
     "https://product-details.mozilla.org/1.0/firefox.json";
 const ARCHIVE_RELEASES_ORIGIN: &str =
@@ -27,87 +24,32 @@ const RELEASE_NOTES_ORIGIN: &str = "https://www.firefox.com";
 const LOCALE: &str = "en-US";
 const ARCHITECTURES: [&str; 2] = ["linux-x86_64", "linux-aarch64"];
 
-enum ReleaseStatus {
-    UpToDate,
-    PinnedNewer,
-    UpdateAvailable,
+pub(super) fn register(registry: &mut Registry) {
+    registry.build("tsuki.firefox-bin", BuildCost::Trivial);
+    registry.update("firefox-bin", update_package);
 }
 
-fn compare_releases(
-    pinned: &Release,
-    upstream: &Release,
-) -> Result<ReleaseStatus> {
+fn update_package(update: &Update<'_>) -> Result<Outcome> {
+    let pinned: Release = update.read_json(RELEASE_RELATIVE_PATH)?;
+    let (upstream, metadata) = fetch_upstream()?;
     let pinned_version = FirefoxVersion::parse(&pinned.version)?;
     let upstream_version = FirefoxVersion::parse(&upstream.version)?;
-    if pinned == upstream {
-        Ok(ReleaseStatus::UpToDate)
-    } else if pinned_version > upstream_version {
-        Ok(ReleaseStatus::PinnedNewer)
-    } else {
-        Ok(ReleaseStatus::UpdateAvailable)
-    }
-}
 
-pub fn check(package_dir_arg: Option<&Path>) -> Result<ExitCode> {
-    let directory = package_dir(package_dir_arg, DEFAULT_PACKAGE_DIR)?;
-    let pinned: Release = read_json(&directory.join("release.json"))?;
-    let upstream = fetch_upstream()?.release;
-
-    match compare_releases(&pinned, &upstream)? {
-        ReleaseStatus::UpToDate => {
-            println!("{} is up to date.", upstream.label());
-            Ok(ExitCode::SUCCESS)
+    if !update.force() {
+        if pinned == upstream {
+            return Ok(Outcome::up_to_date(upstream.label()));
         }
-        ReleaseStatus::PinnedNewer => {
-            println!(
-                "{} is newer than latest patched release {}.",
+        if pinned_version > upstream_version {
+            return Ok(Outcome::up_to_date(format!(
+                "{} (newer than latest patched {})",
                 pinned.label(),
                 upstream.version
-            );
-            Ok(ExitCode::SUCCESS)
-        }
-        ReleaseStatus::UpdateAvailable => {
-            println!(
-                "{}",
-                change_description(
-                    &pinned.label(),
-                    &upstream.label(),
-                    "checksums",
-                )
-            );
-            Ok(ExitCode::from(STALE_EXIT_CODE))
+            )));
         }
     }
-}
 
-pub fn update(package_dir_arg: Option<&Path>, force: bool) -> Result<()> {
-    let directory = package_dir(package_dir_arg, DEFAULT_PACKAGE_DIR)?;
-    let release_path = directory.join("release.json");
-    let pinned: Release = read_json(&release_path)?;
-
-    eprintln!("Checking Mozilla Firefox release metadata...");
-    let Upstream {
-        release: upstream,
-        metadata,
-    } = fetch_upstream()?;
-    let status = compare_releases(&pinned, &upstream)?;
-
-    if !force {
-        match status {
-            ReleaseStatus::UpToDate => {
-                eprintln!("{} is already up to date.", upstream.label());
-                return Ok(());
-            }
-            ReleaseStatus::PinnedNewer => {
-                eprintln!(
-                    "Pinned {} is newer than latest patched release {}; keeping current pin.",
-                    pinned.label(),
-                    upstream.version
-                );
-                return Ok(());
-            }
-            ReleaseStatus::UpdateAvailable => (),
-        }
+    if update.is_check() {
+        return Ok(Outcome::stale(pinned.label(), upstream.label()));
     }
 
     for source in &upstream.sources {
@@ -116,11 +58,15 @@ pub fn update(package_dir_arg: Option<&Path>, force: bool) -> Result<()> {
         })?;
     }
 
-    let description = change_description(
-        &pinned.label(),
-        &upstream.label(),
-        "checksums",
-    );
+    let current_label = pinned.label();
+    let upstream_label = upstream.label();
+    let description = if current_label == upstream_label {
+        format!(
+            "Refreshed `{upstream_label}` because the upstream checksums changed."
+        )
+    } else {
+        format!("Updated `{current_label}` to `{upstream_label}`.")
+    };
     let notes =
         metadata.release_notes(&pinned.version, &upstream.version)?;
     let description = if notes.is_empty() {
@@ -128,27 +74,14 @@ pub fn update(package_dir_arg: Option<&Path>, force: bool) -> Result<()> {
     } else {
         format!("{description}\n\nRelease notes:\n{}", notes.join("\n"))
     };
-    let changed = write_json_if_changed(&release_path, &upstream)?;
-
-    if changed {
-        eprintln!("Pinned {}.", upstream.label());
-        println!("## Firefox\n\n{description}");
-    } else {
-        eprintln!(
-            "Regenerated files are unchanged for {}.",
-            upstream.label()
-        );
-    }
-
-    Ok(())
+    Outcome::write_json(
+        RELEASE_RELATIVE_PATH,
+        &upstream,
+        format!("## Firefox\n\n{description}"),
+    )
 }
 
-struct Upstream {
-    release: Release,
-    metadata: ProductDetails,
-}
-
-fn fetch_upstream() -> Result<Upstream> {
+fn fetch_upstream() -> Result<(Release, ProductDetails)> {
     let metadata_bytes = curl::get(RELEASES_METADATA_URL)?;
     let metadata = ProductDetails::parse(&metadata_bytes)?;
     let version = metadata.latest_patched_version()?;
@@ -160,10 +93,7 @@ fn fetch_upstream() -> Result<Upstream> {
         .with_context(|| format!("Invalid UTF-8 in {sums_url}"))?;
     let sources = parse_sha256sums(sums_text, &version)?;
 
-    Ok(Upstream {
-        release: Release { version, sources },
-        metadata,
-    })
+    Ok((Release { version, sources }, metadata))
 }
 
 #[derive(Deserialize)]
@@ -263,7 +193,7 @@ fn parse_sha256sums(raw: &str, version: &str) -> Result<Vec<Source>> {
                     "Duplicate SHA256SUMS entry for {expected_path}"
                 );
                 let sha256 =
-                    sha256_hex_to_sri(digest_hex).with_context(|| {
+                    SriHash::from_hex(digest_hex).with_context(|| {
                         format!(
                             "Invalid SHA256 digest for {expected_path}"
                         )
@@ -337,7 +267,7 @@ struct Source {
     url: String,
     locale: String,
     arch: String,
-    sha256: String,
+    sha256: SriHash,
 }
 
 impl Release {
@@ -353,6 +283,7 @@ mod tests {
     use super::ProductDetails;
     use super::Release;
     use super::Source;
+    use super::SriHash;
     use super::parse_sha256sums;
 
     const X86_64_HEX: &str =
@@ -465,13 +396,13 @@ mod tests {
                         url: "https://archive.mozilla.org/pub/firefox/releases/161.0.1/linux-x86_64/en-US/firefox-161.0.1.tar.xz".to_owned(),
                         locale: "en-US".to_owned(),
                         arch: "linux-x86_64".to_owned(),
-                        sha256: "sha256-nqKzbl1+XStziT1jLe46dKbT81IWovYJuTjLGo9fkek=".to_owned(),
+                        sha256: SriHash::parse("sha256-nqKzbl1+XStziT1jLe46dKbT81IWovYJuTjLGo9fkek=").unwrap(),
                     },
                     Source {
                         url: "https://archive.mozilla.org/pub/firefox/releases/161.0.1/linux-aarch64/en-US/firefox-161.0.1.tar.xz".to_owned(),
                         locale: "en-US".to_owned(),
                         arch: "linux-aarch64".to_owned(),
-                        sha256: "sha256-iCO+ctC1GfcwYdMBByjW6vK+SatcKLMQxZzZ7705Gm0=".to_owned(),
+                        sha256: SriHash::parse("sha256-iCO+ctC1GfcwYdMBByjW6vK+SatcKLMQxZzZ7705Gm0=").unwrap(),
                     },
                 ],
             }

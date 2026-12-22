@@ -22,8 +22,8 @@ The raw plan and the prototype: <https://github.com/MidAutumnMoon/use-cachyos-bi
 ## Updating
 
 ```console
-nix run .#tsuki.pkg-updater -- cachyos check
-nix run .#tsuki.pkg-updater -- cachyos update
+nix run .#tsuki.nix-herder -- check cachyos
+nix run .#tsuki.nix-herder -- update cachyos
 ```
 
 # Findings of what's missing in CachyOS stock kernel

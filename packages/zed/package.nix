@@ -1,7 +1,7 @@
 {
     lib,
     stdenv,
-    tsuki,
+    pin,
     autoPatchelfHook,
 
     libbsd,
@@ -25,18 +25,10 @@
 # - zed-industries/zed : build.nix
 # - nixpkgs zed
 # - HPsaucii/zed-editor-flake
-stdenv.mkDerivation rec {
+stdenv.mkDerivation {
 
     pname = "zed";
-    version = "1.33.0";
-
-    src = tsuki.fetchGitHubRelease {
-        owner = "zed-industries";
-        repo = "zed";
-        tag = "v${version}";
-        file = "zed-linux-x86_64.tar.gz";
-        hash = "sha256-b68UWNa3cxW5240eXSzo04vwsO0xtw1UarwEB2DaPro=";
-    };
+    inherit (pin) version src;
 
     nativeBuildInputs = [
         autoPatchelfHook

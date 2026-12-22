@@ -1,21 +1,13 @@
 {
     lib,
     stdenvNoCC,
-    fetchurl,
+    pin,
 }:
 
-stdenvNoCC.mkDerivation ( drvSelf: {
+stdenvNoCC.mkDerivation {
 
     pname = "metacubexd";
-    version = "1.280.4";
-
-    src = let
-        repo = "https://github.com/MetaCubeX/metacubexd";
-        dist = "compressed-dist.tgz";
-    in fetchurl {
-        url = "${repo}/releases/download/v${drvSelf.version}/${dist}";
-        hash = "sha256-H7LWJefrp+5krzGzkkmpLPbeLosrC9C3G7bIArFOxPY=";
-    };
+    inherit (pin) version src;
 
     sourceRoot = ".";
 
@@ -32,4 +24,4 @@ stdenvNoCC.mkDerivation ( drvSelf: {
         license = lib.licenses.mit;
     };
 
-} )
+}

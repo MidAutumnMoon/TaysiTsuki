@@ -1,26 +1,17 @@
 {
     lib,
-    fetchFromGitHub,
+    pin,
 
     go,
     buildGoModule,
 }:
 
-buildGoModule rec {
+buildGoModule (drvSelf: {
 
     pname = "hysteria";
-    version = "2.14.1";
+    inherit (pin) version src vendorHash;
 
-    src = fetchFromGitHub {
-        owner = "apernet";
-        repo = "hysteria";
-        tag = "app/v${version}";
-        hash = "sha256-qsVYWf8yZvASLbid37Gw5IT7jyIctNC9q1xZHr2PYiE=";
-    };
-
-    vendorHash = "sha256-b8eTwxLx4l34drUO39a4roH4ArLiTdQrGXwZ84jKg+Y=";
-
-    sourceRoot = "${src.name}/app";
+    sourceRoot = "${pin.src.name}/app";
     # sourceRoot is alreay at "app"
     subPackages = [ "." ];
 
@@ -35,20 +26,20 @@ buildGoModule rec {
         cmd = "github.com/apernet/hysteria/app/v2/cmd";
     in [
         "-s" "-w"
-        "-X ${cmd}.appVersion=${version}"
+        "-X ${cmd}.appVersion=${pin.version}"
         "-X ${cmd}.appType=release"
         "-X ${cmd}.appToolchain=${go.version}"
     ];
 
     postInstall = ''
-        mv $out/bin/{"app",${pname}}
+        mv $out/bin/{"app",${drvSelf.pname}}
     '';
 
     meta = with lib; {
         homepage = "https://github.com/apernet/hysteria";
         license = licenses.mit;
         platforms = platforms.unix;
-        mainProgram = pname;
+        mainProgram = drvSelf.pname;
     };
 
-}
+})

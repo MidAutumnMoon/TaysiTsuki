@@ -6,7 +6,7 @@
 }:
 
 tsuki.rust.buildRustPackage rec {
-    pname = "pkg-updater";
+    pname = "nix-herder";
     version = "0.1.0";
 
     src = workspace.selectSrc [ pname ];

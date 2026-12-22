@@ -1,22 +1,14 @@
 {
     lib,
     stdenvNoCC,
-    tsuki,
+    pin,
     # 7z is faster than unzip
     _7zz,
 }:
 
-stdenvNoCC.mkDerivation (drvSelf: {
+stdenvNoCC.mkDerivation {
     pname = "monaspace";
-    version = "1.400";
-
-    src = tsuki.fetchGitHubRelease {
-        owner = "githubnext";
-        repo = "monaspace";
-        tag = "v${drvSelf.version}";
-        file = "monaspace-nerdfonts-v${drvSelf.version}.zip";
-        hash = "sha256-m3+VBdl3YB2IGd/bV/pLSb2rYRMrbRExwujQkgZu3Fo=";
-    };
+    inherit (pin) version src;
     
     dontUnpack = true;
     nativeBuildInputs = [ _7zz ];
@@ -48,4 +40,4 @@ stdenvNoCC.mkDerivation (drvSelf: {
         license = lib.licenses.ofl;
         platforms = lib.platforms.all;
     };
-})
+}

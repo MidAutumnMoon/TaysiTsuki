@@ -7,20 +7,12 @@
     glibc,
     makeBinaryWrapper,
     runCommand,
-    tsuki,
+    pin,
 }:
 
 stdenvNoCC.mkDerivation (drvSelf: {
     pname = "omp";
-    version = "19.8.6";
-
-    src = tsuki.fetchGitHubRelease {
-        owner = "can1357";
-        repo = "oh-my-pi";
-        tag = "v${drvSelf.version}";
-        file = "omp-linux-x64";
-        hash = "sha256-22FELLiS/xV3EkJDIlUSGlatwW+CBNvg9P2NwELjbRQ=";
-    };
+    inherit (pin) version src;
 
     dontUnpack = true;
     # patchelf/strip corrupt bun-compiled ELFs.

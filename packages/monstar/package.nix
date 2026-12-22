@@ -3,7 +3,7 @@
     stdenvNoCC,
     autoPatchelfHook,
 
-    tsuki,
+    pin,
     glibc,
     wayland,
     fontconfig,
@@ -13,18 +13,10 @@
     vulkan-loader,
 }:
 
-stdenvNoCC.mkDerivation (drvSelf: {
+stdenvNoCC.mkDerivation {
 
     pname = "monstar";
-    version = "1.5.0";
-
-    src = tsuki.fetchGitHubRelease {
-        owner = "rockorager";
-        repo = "monstar";
-        tag = "v${drvSelf.version}";
-        file = "monstar-${drvSelf.version}-x86_64-linux.tar.gz";
-        hash = "sha256-Y0f8TwDh0+nZs20kgS+q0ZcreJSdTlgHVMYUCPehbAo=";
-    };
+    inherit (pin) version src;
 
     nativeBuildInputs = [ autoPatchelfHook ];
 
@@ -53,4 +45,4 @@ stdenvNoCC.mkDerivation (drvSelf: {
         platforms = [ "x86_64-linux" ];
     };
 
-})
+}

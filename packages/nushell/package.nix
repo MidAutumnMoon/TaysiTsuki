@@ -1,6 +1,6 @@
 {
     lib,
-    fetchFromGitHub,
+    pin,
     zstd,
     libgit2,
     pkg-config,
@@ -8,18 +8,9 @@
     stdenv,
 }:
 
-tsuki.rust.buildRustPackage (drvSelf: {
+tsuki.rust.buildRustPackage {
     pname = "nushell";
-    version = "0.118.0";
-
-    src = fetchFromGitHub {
-        owner = "nushell";
-        repo = "nushell";
-        tag = drvSelf.version;
-        hash = "sha256-DdOtEMsPtjeKjaywPPIncMerh2obOda1AKGTJFK92Kc=";
-    };
-
-    cargoHash = "sha256-1qEJoOjA+OjSn6dMWnyIjbCkl91citQjCDz7XL4jvfY=";
+    inherit (pin) version src cargoHash;
 
     nativeBuildInputs = [
         pkg-config
@@ -49,4 +40,4 @@ tsuki.rust.buildRustPackage (drvSelf: {
         license = lib.licenses.mit;
         mainProgram = "nu";
     };
-})
+}

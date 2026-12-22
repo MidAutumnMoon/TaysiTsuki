@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "packages": {
+    "adblocklist": {
+      "version": "2026-12-16.120858",
+      "src": {
+        "fetcher": "url",
+        "url": "https://github.com/MidAutumnMoon/combined-anti-ad-dns-blocklist/releases/download/2026-12-16.120858/assets.tar.zst",
+        "hash": "sha256-S9YdiI8OHLvHr/28MEfQi/e0UauEXrSmCW2fpaJCGzE="
+      }
+    },
+    "caddy": {
+      "version": "2.11.9",
+      "src": {
+        "fetcher": "github",
+        "owner": "caddyserver",
+        "repo": "caddy",
+        "tag": "v2.11.9",
+        "hash": "sha256-K7irjePU998bcbKANXpTf0npirSh+tkc8D3x4JmRdbg="
+      },
+      "hashes": {
+        "vendorHash": "sha256-WGlnpoMfSG+I+5nNUlbRCcPNGQhkdrWY61/2CgDLD1k="
+      }
+    },
+    "cryslen": {
+      "version": "0-unstable-2026-12-21",
+      "src": {
+        "fetcher": "github",
+        "owner": "MidAutumnMoon",
+        "repo": "cryslen",
+        "rev": "358d3fdab497373c646e3d79065a2dd8513aa8ca",
+        "hash": "sha256-RrsVfP45d+AI3WXz87wpg1AWLbjvYZJ/kQo/ekmoGHI="
+      },
+      "hashes": {
+        "cargoHash": "sha256-CfX2OPFz+rQJCVE0AGmlUDuzCqgLFoKraE3ZEZt1fFg="
+      }
+    },
+    "dnscrypt": {
+      "version": "2.1.22",
+      "src": {
+        "fetcher": "github",
+        "owner": "DNSCrypt",
+        "repo": "dnscrypt-proxy",
+        "tag": "2.1.22",
+        "hash": "sha256-3iW+DVsd4/BtahRaUsSJF9xEH6kPvxXxT6cPrwupUA4="
+      }
+    },
+    "folia-major": {
+      "version": "0.8.4",
+      "src": {
+        "fetcher": "url",
+        "url": "https://github.com/chthollyphile/folia-major/releases/download/v0.8.4/folia-major-0.8.4-linux-x64.tar.gz",
+        "hash": "sha256-lhB4oG0lYAEoD2a+ZbnZ9O9fM5rX8wwRxrGfcdxtuoY="
+      }
+    },
+    "hysteria": {
+      "version": "2.14.1",
+      "src": {
+        "fetcher": "github",
+        "owner": "HyNetworks",
+        "repo": "hysteria",
+        "tag": "app/v2.14.1",
+        "hash": "sha256-qsVYWf8yZvASLbid37Gw5IT7jyIctNC9q1xZHr2PYiE="
+      },
+      "hashes": {
+        "vendorHash": "sha256-b8eTwxLx4l34drUO39a4roH4ArLiTdQrGXwZ84jKg+Y="
+      }
+    },
+    "inori": {
+      "version": "0-unstable-2026-12-21",
+      "src": {
+        "fetcher": "github",
+        "owner": "MidAutumnMoon",
+        "repo": "InOri",
+        "rev": "e2cbbefb6c3570cc8f33072dce4dec14956c7882",
+        "hash": "sha256-6IotzINGSWH7wPTUXG5UxWASDnPa5lXxbzATiWLDR/4="
+      },
+      "hashes": {
+        "cargoHash": "sha256-4OQGJu/6sPZDcEjt69GEpOPdkAjn/1CyptMAGm1lRjE="
+      }
+    },
+    "magpie": {
+      "version": "0.1.7041",
+      "src": {
+        "fetcher": "github",
+        "owner": "yetone",
+        "repo": "magpie",
+        "tag": "v0.1.7041",
+        "hash": "sha256-ghfqiup7ak6dSnCpd67i7fosRo5g9R/U7O7WobXwyGo="
+      },
+      "hashes": {
+        "vendorHash": "sha256-abIR7/UhljflfPlRyKOJRUlT2VRpG/ytAW1ADlv4GSU="
+      }
+    },
+    "metacubexd": {
+      "version": "1.280.4",
+      "src": {
+        "fetcher": "url",
+        "url": "https://github.com/MetaCubeX/metacubexd/releases/download/v1.280.4/compressed-dist.tgz",
+        "hash": "sha256-H7LWJefrp+5krzGzkkmpLPbeLosrC9C3G7bIArFOxPY="
+      }
+    },
+    "monaspace": {
+      "version": "1.400",
+      "src": {
+        "fetcher": "url",
+        "url": "https://github.com/githubnext/monaspace/releases/download/v1.400/monaspace-nerdfonts-v1.400.zip",
+        "hash": "sha256-m3+VBdl3YB2IGd/bV/pLSb2rYRMrbRExwujQkgZu3Fo="
+      }
+    },
+    "monstar": {
+      "version": "1.5.0",
+      "src": {
+        "fetcher": "url",
+        "url": "https://github.com/rockorager/monstar/releases/download/v1.5.0/monstar-1.5.0-x86_64-linux.tar.gz",
+        "hash": "sha256-Y0f8TwDh0+nZs20kgS+q0ZcreJSdTlgHVMYUCPehbAo="
+      }
+    },
+    "nushell": {
+      "version": "0.118.0",
+      "src": {
+        "fetcher": "github",
+        "owner": "nushell",
+        "repo": "nushell",
+        "tag": "0.118.0",
+        "hash": "sha256-DdOtEMsPtjeKjaywPPIncMerh2obOda1AKGTJFK92Kc="
+      },
+      "hashes": {
+        "cargoHash": "sha256-1qEJoOjA+OjSn6dMWnyIjbCkl91citQjCDz7XL4jvfY="
+      }
+    },
+    "omp": {
+      "version": "19.8.6",
+      "src": {
+        "fetcher": "url",
+        "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.8.6/omp-linux-x64",
+        "hash": "sha256-22FELLiS/xV3EkJDIlUSGlatwW+CBNvg9P2NwELjbRQ="
+      }
+    },
+    "peerbanhelper": {
+      "version": "9.7.0",
+      "src": {
+        "fetcher": "url",
+        "url": "https://github.com/PBH-BTN/PeerBanHelper/releases/download/v9.7.0/PeerBanHelper_9.7.0.zip",
+        "hash": "sha256-dih73orCh379Nlg2A+hZ8wH6venuDSl3LxssPlCiSkc="
+      }
+    },
+    "playwright-cli": {
+      "version": "0.1.27",
+      "src": {
+        "fetcher": "github",
+        "owner": "microsoft",
+        "repo": "playwright-cli",
+        "tag": "v0.1.27",
+        "hash": "sha256-Fmw8u25KkRBaBfHDe6O3ZXbTGQ8Gd+Y4aEz/0Z/xe9s="
+      },
+      "hashes": {
+        "npmDepsHash": "sha256-534jscCnU71BM4rsi2A2rfrL10HJPu8Chf6QjgxFjpU="
+      }
+    },
+    "rust.rust-analyzer": {
+      "version": "2026-12-21",
+      "src": {
+        "fetcher": "url",
+        "url": "https://github.com/rust-lang/rust-analyzer/releases/download/2026-12-21/rust-analyzer-x86_64-unknown-linux-gnu.gz",
+        "hash": "sha256-vZSmz480hxeaGbXT85hnDqIQVLDifHXKafrm8tvWyEw="
+      }
+    },
+    "shadowsocks": {
+      "version": "1.25.0",
+      "src": {
+        "fetcher": "github",
+        "owner": "shadowsocks",
+        "repo": "shadowsocks-rust",
+        "tag": "v1.25.0",
+        "hash": "sha256-BS6tc/ac7zewfzYvGWf+OkYjNjBwOWYTumVtQpjWHdg="
+      },
+      "hashes": {
+        "cargoHash": "sha256-Qx5l6LC2KBLX9I4R/spZyPo61GzDilkgH5LBjGgVCFA="
+      }
+    },
+    "sillytavern": {
+      "version": "1.20.1",
+      "src": {
+        "fetcher": "github",
+        "owner": "SillyTavern",
+        "repo": "SillyTavern",
+        "tag": "1.20.1",
+        "hash": "sha256-bXFArZvq7LFjTFJ2fzm+8gmytCi0X2xTEkM2VOKbeSM="
+      },
+      "hashes": {
+        "npmDepsHash": "sha256-dYTXh7F7tdCFIDN3uh7XjB5N30QmQ8ls9JB1Pl6FvzM="
+      }
+    },
+    "sillytavern-token-estimate": {
+      "version": "0-unstable-2026-06-29",
+      "src": {
+        "fetcher": "github",
+        "owner": "MidAutumnMoon",
+        "repo": "sillytavern-token-estimate",
+        "rev": "53cabbe00ade518aee9aa7e72c91158f139b24bb",
+        "hash": "sha256-2Spa6RRY6eDQnMSFgyHjppKs6sY2hIPmT7gIYvg5Ly4="
+      }
+    },
+    "sing-box": {
+      "version": "1.14.10",
+      "src": {
+        "fetcher": "url",
+        "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.10/sing-box-1.14.10-linux-amd64-musl.tar.gz",
+        "hash": "sha256-JKQDVCY05BCW5IWj7PdxpTaoCUUNMf4XlNQeujjqQYI="
+      }
+    },
+    "xkcd-script": {
+      "version": "2026.2",
+      "src": {
+        "fetcher": "url",
+        "url": "https://github.com/ipython/xkcd-font/releases/download/v2026.2/xkcd-script-2026.2.otf",
+        "hash": "sha256-aWyzoHgVSCGcdcV/eoFBkVEsEVeXrTjHtnsu64Vxo50="
+      }
+    },
+    "zed": {
+      "version": "1.33.0",
+      "src": {
+        "fetcher": "url",
+        "url": "https://github.com/zed-industries/zed/releases/download/v1.33.0/zed-linux-x86_64.tar.gz",
+        "hash": "sha256-b68UWNa3cxW5240eXSzo04vwsO0xtw1UarwEB2DaPro="
+      }
+    }
+  }
+}

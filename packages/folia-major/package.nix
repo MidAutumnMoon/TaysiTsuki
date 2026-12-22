@@ -2,7 +2,7 @@
     buildFHSEnv,
     lib,
     stdenvNoCC,
-    tsuki,
+    pin,
 }:
 buildFHSEnv (finalAttrs: let
 
@@ -21,15 +21,7 @@ buildFHSEnv (finalAttrs: let
 
 in {
     pname = "folia-major";
-    version = "0.8.4";
-
-    src = tsuki.fetchGitHubRelease {
-        owner = "chthollyphile";
-        repo = "folia-major";
-        tag = "v${finalAttrs.version}";
-        file = "folia-major-${finalAttrs.version}-linux-x64.tar.gz";
-        hash = "sha256-lhB4oG0lYAEoD2a+ZbnZ9O9fM5rX8wwRxrGfcdxtuoY=";
-    };
+    inherit (pin) version src;
 
     targetPkgs = pkgs: with pkgs; [
         alsa-lib

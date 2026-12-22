@@ -1,6 +1,6 @@
 {
     buildNpmPackage,
-    fetchFromGitHub,
+    pin,
     lib,
     tsuki,
 }:
@@ -32,16 +32,7 @@ let
 in
 buildNpmPackage (finalAttrs: {
     pname = "sillytavern";
-    version = "1.20.1";
-
-    src = fetchFromGitHub {
-        owner = "SillyTavern";
-        repo = "SillyTavern";
-        tag = finalAttrs.version;
-        hash = "sha256-bXFArZvq7LFjTFJ2fzm+8gmytCi0X2xTEkM2VOKbeSM=";
-    };
-
-    npmDepsHash = "sha256-dYTXh7F7tdCFIDN3uh7XjB5N30QmQ8ls9JB1Pl6FvzM=";
+    inherit (pin) version src npmDepsHash;
     dontNpmBuild = true;
     npmInstallFlags = [ "--omit=dev" ];
 

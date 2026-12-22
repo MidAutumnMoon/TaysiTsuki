@@ -1,20 +1,13 @@
-Use `tsuki.rust` (rust-overlay toolchain) for upstream Rust.
+Use `tsuki.rust` (rust-overlay toolchain) for upstream Rust:
 
 ```nix
-{ lib, stdenv, fetchFromGitHub, tsuki }:
+{ lib, stdenv, pin, tsuki }:
 
-tsuki.rust.buildRustPackage (drvSelf: {
+tsuki.rust.buildRustPackage {
     pname = "example";
-    version = "1.2.3";
-
-    src = fetchFromGitHub {
-        owner = "..."; repo = "...";
-        tag = "v${drvSelf.version}";
-        hash = "sha256-...";
-    };
-    cargoHash = "sha256-...";
+    inherit (pin) version src cargoHash;
     doCheck = false;
     RUSTFLAGS = with stdenv;
         lib.optional hostPlatform.isx86_64 "-Ctarget-cpu=x86-64-v3";
-})
+}
 ```

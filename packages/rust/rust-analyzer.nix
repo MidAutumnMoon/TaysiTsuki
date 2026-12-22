@@ -6,7 +6,7 @@
 
 {
     lib,
-    fetchurl,
+    pin,
     stdenv,
     autoPatchelfHook,
 
@@ -17,13 +17,7 @@
 stdenv.mkDerivation rec {
 
     pname = "rust-analyzer";
-    version = "2026-12-21";
-
-    src = fetchurl rec {
-        url = "${meta.homepage}/releases/download/${version}/${passthru.file}";
-        hash = "sha256-vZSmz480hxeaGbXT85hnDqIQVLDifHXKafrm8tvWyEw=";
-        passthru.file = "rust-analyzer-x86_64-unknown-linux-gnu.gz";
-    };
+    inherit (pin) version src;
 
     buildInputs = [
         stdenv.cc.cc.lib

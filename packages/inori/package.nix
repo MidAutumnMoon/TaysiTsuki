@@ -1,7 +1,7 @@
 {
     lib,
     stdenv,
-    fetchFromGitHub,
+    pin,
     installShellFiles,
     makeBinaryWrapper,
 
@@ -15,16 +15,7 @@
 tsuki.rust.buildRustPackage {
 
     pname = "inori";
-    version = "0-unstable-2026-12-21";
-
-    src = fetchFromGitHub {
-        owner = "MidAutumnMoon";
-        repo = "InOri";
-        rev = "e2cbbefb6c3570cc8f33072dce4dec14956c7882";
-        hash = "sha256-6IotzINGSWH7wPTUXG5UxWASDnPa5lXxbzATiWLDR/4=";
-    };
-
-    cargoHash = "sha256-4OQGJu/6sPZDcEjt69GEpOPdkAjn/1CyptMAGm1lRjE=";
+    inherit (pin) version src cargoHash;
 
     doCheck = false;
 

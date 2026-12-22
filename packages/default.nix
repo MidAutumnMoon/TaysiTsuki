@@ -4,9 +4,56 @@ final: prev:
 
 let
 
-    callPackage = final.newScope {
-        inherit lib flakes;
+    mkPin = rawPin:
+        let
+            hashes = rawPin.hashes or { };
+            fetchSource = source:
+                let args = removeAttrs source [ "fetcher" ]; in
+                if source.fetcher == "url" then
+                    final.fetchurl args
+                else if source.fetcher == "github" then
+                    final.fetchFromGitHub args
+                else
+                    throw "packages/pins.json: unknown fetcher `${source.fetcher}`";
+        in
+        assert lib.assertMsg (!(hashes ? version || hashes ? src))
+            "packages/pins.json: hashes cannot override `version` or `src`";
+        {
+            inherit (rawPin) version;
+            src = fetchSource rawPin.src;
+        } // hashes;
+
+    pinFile = lib.importJSON ./pins.json;
+
+    pins =
+        assert lib.assertMsg (pinFile.schemaVersion == 1)
+            "packages/pins.json: unsupported schemaVersion ${toString pinFile.schemaVersion}";
+        lib.mapAttrs (_: mkPin) pinFile.packages;
+
+    pinKeyFor = fn:
+        if builtins.isPath fn && lib.path.hasPrefix ./. fn then
+            let relativePath = lib.removePrefix "./" (lib.path.removePrefix ./. fn); in
+            if lib.hasSuffix "/package.nix" relativePath then
+                lib.removeSuffix "/package.nix" relativePath
+            else if lib.hasSuffix ".nix" relativePath then
+                lib.replaceStrings [ "/" ] [ "." ] (lib.removeSuffix ".nix" relativePath)
+            else
+                null
+        else
+            null;
+
+    baseCallPackage = final.newScope {
+        inherit lib flakes callPackage;
     };
+
+    callPackage = fn: args:
+        let
+            key = pinKeyFor fn;
+            injectedPin = lib.optionalAttrs (key != null && pins ? ${key}) {
+                pin = pins.${key};
+            };
+        in
+        baseCallPackage fn (injectedPin // args);
 
     hostSystem = final.stdenv.hostPlatform.system;
 
@@ -27,7 +74,9 @@ let
 
 in rec {
 
-    tsuki = discovered // rustApps // {
+    tsuki = (removeAttrs discovered [ "default" ]) // rustApps // {
+
+        inherit mkPin;
 
         # test builds
         portableTest = callPackage ./portable/test.nix {};
@@ -39,17 +88,6 @@ in rec {
         fish = callPackage ./fish/package.nix {
             fish = prev.fish;
         };
-
-        ciGroups =
-            import ./tsuki.nix
-            |> lib.mapAttrs (group: entries:
-                final.linkFarm "ci-${group}" (map (entry: {
-                    name = entry.attrpath;
-                    path = lib.getAttrFromPath
-                        (lib.splitString "." entry.attrpath)
-                        final;
-                }) entries)
-            );
     };
 
     inherit (pkgsFrom "sops-nix")
@@ -75,12 +113,6 @@ in rec {
 
     yt-dlp = prev.yt-dlp.override {
         jsRuntime = prev.nodejs;
-    };
-
-    # `nix flake metadata` in nix 2.35 no longer materializes the store path
-    # that `nix-update --flake` passes to `nix-instantiate` (Mic92/nix-update#687).
-    nix-update = prev.nix-update.override {
-        nix = prev.nixVersions.nix_2_34;
     };
 
     zram-generator =

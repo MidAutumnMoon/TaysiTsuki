@@ -2,20 +2,13 @@
     lib,
     stdenv,
     tsuki,
+    pin,
     _7zz,
 }:
 stdenv.mkDerivation ( drvSelf: {
 
     pname = "peerbanhelper";
-    version = "9.7.0";
-
-    src = tsuki.fetchGitHubRelease {
-        owner = "PBH-BTN";
-        repo = "PeerBanHelper";
-        tag = "v${drvSelf.version}";
-        file = "PeerBanHelper_${drvSelf.version}.zip";
-        hash = "sha256-dih73orCh379Nlg2A+hZ8wH6venuDSl3LxssPlCiSkc=";
-    };
+    inherit (pin) version src;
 
     dontUnpack = true;
     nativeBuildInputs = [ _7zz ];

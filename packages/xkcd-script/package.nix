@@ -1,20 +1,12 @@
 {
     lib,
     stdenvNoCC,
-    tsuki,
+    pin,
 }:
 
-stdenvNoCC.mkDerivation (drvSelf: {
+stdenvNoCC.mkDerivation {
     pname = "xkcd-script";
-    version = "2026.2";
-
-    src = tsuki.fetchGitHubRelease {
-        owner = "ipython";
-        repo = "xkcd-font";
-        tag = "v${drvSelf.version}";
-        file = "xkcd-script-${drvSelf.version}.otf";
-        hash = "sha256-aWyzoHgVSCGcdcV/eoFBkVEsEVeXrTjHtnsu64Vxo50=";
-    };
+    inherit (pin) version src;
 
     dontUnpack = true;
 
@@ -30,4 +22,4 @@ stdenvNoCC.mkDerivation (drvSelf: {
         license = lib.licenses.cc-by-nc-30;
         platforms = lib.platforms.all;
     };
-})
+}

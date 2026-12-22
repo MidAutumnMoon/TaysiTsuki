@@ -2,7 +2,7 @@
     lib,
     stdenvNoCC,
     buildNpmPackage,
-    fetchFromGitHub,
+    pin,
     makeBinaryWrapper,
     jq,
     playwright-driver,
@@ -13,18 +13,9 @@ let
     # Raw CLI from npm. Browsers are supplied separately by the wrapper.
     #   - `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`: skip the postinstall fetch
     #     into the build sandbox; nixpkgs' browsers are wired in at runtime.
-    unwrapped = buildNpmPackage rec {
+    unwrapped = buildNpmPackage {
         pname = "playwright-cli-unwrapped";
-        version = "0.1.27";
-
-        src = fetchFromGitHub {
-            owner = "microsoft";
-            repo = "playwright-cli";
-            tag = "v${version}";
-            hash = "sha256-Fmw8u25KkRBaBfHDe6O3ZXbTGQ8Gd+Y4aEz/0Z/xe9s=";
-        };
-
-        npmDepsHash = "sha256-534jscCnU71BM4rsi2A2rfrL10HJPu8Chf6QjgxFjpU=";
+        inherit (pin) version src npmDepsHash;
 
         dontNpmBuild = true;
 

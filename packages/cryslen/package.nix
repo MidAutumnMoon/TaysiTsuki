@@ -1,7 +1,7 @@
 {
     lib,
     stdenv,
-    fetchFromGitHub,
+    pin,
     autoPatchelfHook,
 
     tsuki,
@@ -18,16 +18,7 @@
 tsuki.rust.buildRustPackage {
 
     pname = "cryslen";
-    version = "0-unstable-2026-12-21";
-
-    src = fetchFromGitHub {
-        owner = "MidAutumnMoon";
-        repo = "cryslen";
-        rev = "358d3fdab497373c646e3d79065a2dd8513aa8ca";
-        hash = "sha256-RrsVfP45d+AI3WXz87wpg1AWLbjvYZJ/kQo/ekmoGHI=";
-    };
-
-    cargoHash = "sha256-CfX2OPFz+rQJCVE0AGmlUDuzCqgLFoKraE3ZEZt1fFg=";
+    inherit (pin) version src cargoHash;
 
     doCheck = false;
 

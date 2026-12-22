@@ -1,22 +1,13 @@
 {
     lib,
     buildGoModule,
-    fetchFromGitHub,
+    pin,
 }:
 
-buildGoModule rec {
+buildGoModule {
 
     pname = "magpie";
-    version = "0.1.7041";
-
-    src = fetchFromGitHub {
-        owner = "yetone";
-        repo = "magpie";
-        tag = "v${version}";
-        hash = "sha256-ghfqiup7ak6dSnCpd67i7fosRo5g9R/U7O7WobXwyGo=";
-    };
-
-    vendorHash = "sha256-abIR7/UhljflfPlRyKOJRUlT2VRpG/ytAW1ADlv4GSU=";
+    inherit (pin) version src vendorHash;
 
     # Terminal-only build: no Wails, GTK 3 or WebKitGTK 4.1 — what
     # upstream's Dockerfile builds for `magpie serve`.
@@ -25,7 +16,7 @@ buildGoModule rec {
     ldflags = [
         "-s"
         "-w"
-        "-X main.version=${version}"
+        "-X main.version=${pin.version}"
     ];
 
     doCheck = false;

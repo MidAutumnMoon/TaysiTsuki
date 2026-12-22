@@ -1,7 +1,7 @@
 {
     lib,
     buildGoModule,
-    fetchFromGitHub,
+    pin,
 
     stdenvNoCC,
     installShellFiles,
@@ -37,21 +37,13 @@ let
 
 in
 
-buildGoModule rec {
+buildGoModule {
 
     pname = "caddy";
-    version = "2.11.9";
-
-    src = fetchFromGitHub {
-        owner = "caddyserver";
-        repo = "caddy";
-        tag = "v${version}";
-        hash = "sha256-K7irjePU998bcbKANXpTf0npirSh+tkc8D3x4JmRdbg=";
-    };
+    inherit (pin) version src vendorHash;
 
     # needs proxyVendor since go.sum is modified on the fly
     proxyVendor = true;
-    vendorHash = "sha256-WGlnpoMfSG+I+5nNUlbRCcPNGQhkdrWY61/2CgDLD1k=";
 
     outputs = [
         "out"
@@ -68,7 +60,7 @@ buildGoModule rec {
 
     ldflags = [
         "-s" "-w"
-        "-X github.com/caddyserver/caddy/v2.CustomVersion=${version}"
+        "-X github.com/caddyserver/caddy/v2.CustomVersion=${pin.version}"
     ];
 
     # See https://github.com/caddyserver/caddy/blob/master/.goreleaser.yml

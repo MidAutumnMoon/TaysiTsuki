@@ -534,6 +534,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "nix-herder"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "fs-err",
+ "ino_cli",
+ "ino_tracing",
+ "rayon",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "tar",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "nu-ansi-term"
 version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -587,24 +605,6 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
-
-[[package]]
-name = "pkg-updater"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64",
- "fs-err",
- "ino_cli",
- "ino_tracing",
- "rayon",
- "ruzstd",
- "serde",
- "serde_json",
- "tar",
- "tempfile",
- "tracing",
-]
 
 [[package]]
 name = "powerfmt"

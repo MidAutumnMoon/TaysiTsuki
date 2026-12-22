@@ -1,21 +1,13 @@
 {
     stdenvNoCC,
     zstd,
-    tsuki,
+    pin,
 }:
 
-stdenvNoCC.mkDerivation rec {
+stdenvNoCC.mkDerivation {
 
     pname = "adblocklist";
-    version = "2026-12-16.120858";
-
-    src = tsuki.fetchGitHubRelease {
-        owner = "MidAutumnMoon";
-        repo = "combined-anti-ad-dns-blocklist";
-        tag = version;
-        file = "assets.tar.zst";
-        hash = "sha256-S9YdiI8OHLvHr/28MEfQi/e0UauEXrSmCW2fpaJCGzE=";
-    };
+    inherit (pin) version src;
 
     nativeBuildInputs = [ zstd ];
 
