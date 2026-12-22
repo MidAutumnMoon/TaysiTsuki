@@ -357,24 +357,12 @@ impl Update<'_> {
         pin: Pin,
         release_notes_url: Option<&str>,
     ) -> Outcome {
-        let current = self
-            .current_pin
-            .map_or("none", |current_pin| current_pin.version.as_str());
-        let mut summary_markdown = if current == pin.version {
-            format!(
-                "## {}\n\nRefreshed `{}`.",
-                self.package_name, pin.version
-            )
-        } else {
-            format!(
-                "## {}\n\nUpdated `{current}` to `{}`.",
-                self.package_name, pin.version
-            )
-        };
-        if let Some(url) = release_notes_url {
-            write!(summary_markdown, "\n\nRelease notes: {url}")
-                .unwrap_or_default();
-        }
+        let summary_markdown = format_pin_summary(
+            self.package_name,
+            self.current_pin,
+            &pin,
+            release_notes_url,
+        );
         Outcome(OutcomeKind::UpdatePin {
             package_name: self.package_name,
             pin,
@@ -619,6 +607,60 @@ fn apply_writes(
     }
 
     Ok(summaries.join("\n\n"))
+}
+
+fn format_pin_label(pin: &Pin) -> String {
+    pin.commit().map_or_else(
+        || format!("`{}`", pin.version),
+        |commit| format!("`{}` (`{}`)", pin.version, short_commit(commit)),
+    )
+}
+
+fn format_pin_change(old_pin: Option<&Pin>, new_pin: &Pin) -> String {
+    let Some(old) = old_pin else {
+        return format!("Added {}.", format_pin_label(new_pin));
+    };
+    if old.version == new_pin.version {
+        if let (Some(old_commit), Some(new_commit)) =
+            (old.commit(), new_pin.commit())
+            && old_commit != new_commit
+        {
+            return format!(
+                "Updated `{}` to `{}` (`{}`).",
+                short_commit(old_commit),
+                short_commit(new_commit),
+                new_pin.version
+            );
+        }
+        return format!("Refreshed {}.", format_pin_label(new_pin));
+    }
+    format!(
+        "Updated {} to {}.",
+        format_pin_label(old),
+        format_pin_label(new_pin)
+    )
+}
+
+fn format_pin_summary(
+    package_name: &str,
+    old_pin: Option<&Pin>,
+    new_pin: &Pin,
+    release_notes_url: Option<&str>,
+) -> String {
+    let headline = format_pin_change(old_pin, new_pin);
+    let mut summary = format!("## {package_name}\n\n{headline}");
+    let diff_url = old_pin
+        .and_then(|old| github::compare_url(&old.source, &new_pin.source));
+    let links = [
+        diff_url.as_deref().map(|url| ("Diff", url)),
+        release_notes_url.map(|url| ("Release notes", url)),
+    ];
+    let mut separator = "\n\n";
+    for (label, url) in links.into_iter().flatten() {
+        write!(summary, "{separator}- {label}: {url}").unwrap_or_default();
+        separator = "\n";
+    }
+    summary
 }
 
 fn short_commit(commit: &str) -> &str {

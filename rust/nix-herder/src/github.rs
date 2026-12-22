@@ -7,6 +7,7 @@ use anyhow::ensure;
 use serde::Deserialize;
 
 use crate::curl;
+use crate::pin::Source;
 use crate::pin::SriHash;
 
 const GITHUB_API_ORIGIN: &str = "https://api.github.com";
@@ -72,6 +73,47 @@ impl Asset {
         SriHash::from_hex(hex).map(Some).with_context(|| {
             format!("Invalid SHA-256 digest for asset {}", self.name)
         })
+    }
+}
+
+pub fn compare_url(old: &Source, new: &Source) -> Option<String> {
+    let (old_owner, old_repo, old_ref) = source_ref(old)?;
+    let (new_owner, new_repo, new_ref) = source_ref(new)?;
+    (old_owner == new_owner && old_repo == new_repo && old_ref != new_ref)
+        .then(|| {
+            format!(
+                "{GITHUB_ORIGIN}/{new_owner}/{new_repo}/compare/{old_ref}...{new_ref}"
+            )
+        })
+}
+
+fn source_ref(source: &Source) -> Option<(&str, &str, &str)> {
+    match source {
+        Source::Github {
+            owner,
+            repo,
+            rev,
+            tag,
+            ..
+        } => Some((
+            owner.as_str(),
+            repo.as_str(),
+            tag.as_deref().or(rev.as_deref())?,
+        )),
+        Source::Url { url, .. } => {
+            let path =
+                url.strip_prefix(GITHUB_ORIGIN)?.strip_prefix('/')?;
+            let (owner, after_owner) = path.split_once('/')?;
+            let (repo, tag_and_asset) =
+                after_owner.split_once("/releases/download/")?;
+            let (tag, asset) = tag_and_asset.rsplit_once('/')?;
+            (!owner.is_empty()
+                && !repo.is_empty()
+                && !repo.contains('/')
+                && !tag.is_empty()
+                && !asset.is_empty())
+            .then_some((owner, repo, tag))
+        }
     }
 }
 
@@ -220,7 +262,10 @@ fn parse_head_ref(mut body: &[u8]) -> Result<String> {
 #[expect(clippy::unwrap_used, reason = "Tests")]
 mod tests {
     use super::PKT_LENGTH_BYTES;
+    use super::compare_url;
     use super::parse_head_ref;
+    use crate::pin::Source;
+    use crate::pin::SriHash;
 
     fn pkt_line(line: &str) -> Vec<u8> {
         let mut out =
@@ -246,6 +291,51 @@ mod tests {
         assert_eq!(
             parse_head_ref(&advertisement).unwrap(),
             "4a21819f8de19cd2900dfbaf181513f195b683f7"
+        );
+    }
+
+    #[test]
+    fn parses_release_url_for_compare() {
+        let url_source = |url: &str| Source::Url {
+            url: url.to_owned(),
+            hash: SriHash::ZERO,
+        };
+
+        assert_eq!(
+            compare_url(
+                &url_source(
+                    "https://github.com/HyNetworks/hysteria/releases/download/app/v2.14.0/hysteria"
+                ),
+                &url_source(
+                    "https://github.com/HyNetworks/hysteria/releases/download/app/v2.14.1/hysteria"
+                )
+            )
+            .as_deref(),
+            Some(
+                "https://github.com/HyNetworks/hysteria/compare/app/v2.14.0...app/v2.14.1"
+            )
+        );
+        assert_eq!(
+            compare_url(
+                &url_source(
+                    "https://github.com/owner/repo/extra/releases/download/v1/asset"
+                ),
+                &url_source(
+                    "https://github.com/owner/repo/extra/releases/download/v2/asset"
+                )
+            ),
+            None
+        );
+        assert_eq!(
+            compare_url(
+                &url_source(
+                    "https://example.com/owner/repo/releases/download/v1/asset"
+                ),
+                &url_source(
+                    "https://example.com/owner/repo/releases/download/v2/asset"
+                )
+            ),
+            None
         );
     }
 }
