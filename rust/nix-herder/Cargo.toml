@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+anstream.workspace = true
 anyhow.workspace = true
 base64 = "0.23.1"
 fs-err.workspace = true

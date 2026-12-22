@@ -537,6 +537,7 @@ dependencies = [
 name = "nix-herder"
 version = "0.1.0"
 dependencies = [
+ "anstream",
  "anyhow",
  "base64",
  "fs-err",

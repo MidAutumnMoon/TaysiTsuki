@@ -2,6 +2,7 @@ use std::io::Write as _;
 use std::path::Path;
 use std::process::Command;
 
+use anstream::adapter::strip_str;
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::ensure;
@@ -17,9 +18,6 @@ use crate::pin::Pin;
 use crate::pin::SriHash;
 
 const ERROR_TAIL_LINES: usize = 20;
-const ANSI_ESCAPE: char = '\x1b';
-const CSI_FINAL_START: char = '@';
-const CSI_FINAL_END: char = '~';
 const MISMATCH_PREFIX: &str = "hash mismatch in fixed-output derivation '";
 
 pub fn prefetch_github_tag(
@@ -257,7 +255,7 @@ fn extract_mismatch_hash(
     derivation_path: &str,
 ) -> Option<String> {
     let target_name = derivation_name(derivation_path);
-    let cleaned = strip_ansi(stderr);
+    let cleaned = strip_str(stderr).to_string();
     let mut rest = cleaned.as_str();
     while let Some(start_index) = rest.find(MISMATCH_PREFIX) {
         let (path, after) = rest
@@ -300,23 +298,6 @@ fn base_name(path: &str) -> &str {
 
 fn derivation_name(path: &str) -> Option<&str> {
     base_name(path).split_once('-').map(|(_, name)| name)
-}
-
-fn strip_ansi(text: &str) -> String {
-    let mut cleaned = String::with_capacity(text.len());
-    let mut chars = text.chars();
-    while let Some(character) = chars.next() {
-        if character != ANSI_ESCAPE {
-            cleaned.push(character);
-        } else if chars.next() == Some('[') {
-            chars.by_ref().find(|next| {
-                (CSI_FINAL_START..=CSI_FINAL_END).contains(next)
-            });
-        } else {
-            // Skip non-CSI escape character.
-        }
-    }
-    cleaned
 }
 
 fn last_stderr_lines(stderr: &[u8]) -> String {
