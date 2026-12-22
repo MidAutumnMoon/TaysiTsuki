@@ -1,5 +1,4 @@
 use std::env;
-use std::fmt::Write as _;
 use std::io::Write as _;
 use std::process::Command;
 use std::process::Stdio;
@@ -15,9 +14,7 @@ const REQUEST_TIMEOUT_SECONDS: &str = "900";
 const PARALLEL_HEAD_TIMEOUT_SECONDS: &str = "60";
 
 pub fn get(url: &str) -> Result<Vec<u8>> {
-    let mut command = base_command();
-    command.arg("--").arg(url);
-    run(&mut command, url, None)
+    run(&mut base_command(), Some(url), None)
 }
 
 pub fn get_github(url: &str) -> Result<Vec<u8>> {
@@ -30,24 +27,22 @@ pub fn get_github(url: &str) -> Result<Vec<u8>> {
         "--header",
         "User-Agent: TaysiTsuki-nix-herder",
     ]);
-    let token = env::var("GITHUB_TOKEN")
+    let config = env::var("GITHUB_TOKEN")
         .ok()
-        .filter(|value| !value.trim().is_empty());
-    let config = token.as_deref().map(|token| {
-        command.args(["--config", "-"]);
-        format!(
-            "header = \"Authorization: Bearer {}\"\n",
-            escape_config(token)
-        )
-    });
-    command.arg("--").arg(url);
-    run(&mut command, url, config.as_deref())
+        .filter(|value| !value.trim().is_empty())
+        .map(|token| {
+            format!(
+                "header = \"Authorization: Bearer {}\"\n",
+                escape_config(&token)
+            )
+        });
+    run(&mut command, Some(url), config.as_deref())
 }
 
 pub fn head(url: &str) -> Result<()> {
     let mut command = base_command();
-    command.arg("--head").arg("--").arg(url);
-    run(&mut command, url, None)?;
+    command.arg("--head");
+    run(&mut command, Some(url), None)?;
     Ok(())
 }
 
@@ -58,7 +53,20 @@ pub fn parallel_head_status(
     if urls.is_empty() {
         return Ok(Vec::new());
     }
-    let config = build_parallel_head_config(urls);
+    let config = urls
+        .iter()
+        .enumerate()
+        .map(|(index, url)| {
+            let escaped = escape_config(url);
+            format!(
+                "url = \"{escaped}\"\n\
+                 head\n\
+                 output = \"/dev/null\"\n\
+                 write-out = \"{index} %{{http_code}}\\n\"\n"
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("next\n");
     let mut command = Command::new(CFG_CURL.unwrap_or("curl"));
     command
         .args([
@@ -74,29 +82,11 @@ pub fn parallel_head_status(
             CONNECT_TIMEOUT_SECONDS,
             "--max-time",
             PARALLEL_HEAD_TIMEOUT_SECONDS,
-            "--config",
-            "-",
         ]);
-    let stdout = run(&mut command, "parallel HEAD batch", Some(&config))?;
+    let stdout = run(&mut command, None, Some(&config))?;
     let text = String::from_utf8(stdout)
         .context("curl parallel HEAD output was not valid UTF-8")?;
     parse_parallel_head_output(&text, urls.len())
-}
-
-fn build_parallel_head_config(urls: &[String]) -> String {
-    let mut config = String::new();
-    for (index, url) in urls.iter().enumerate() {
-        if index > 0 {
-            config.push_str("next\n");
-        }
-        let escaped = escape_config(url);
-        writeln!(config, "url = \"{escaped}\"").unwrap_or_default();
-        config.push_str("head\n");
-        config.push_str("output = \"/dev/null\"\n");
-        writeln!(config, "write-out = \"{index} %{{http_code}}\\n\"")
-            .unwrap_or_default();
-    }
-    config
 }
 
 fn parse_parallel_head_output(
@@ -138,7 +128,12 @@ fn parse_parallel_head_output(
 }
 
 fn escape_config(value: &str) -> String {
-    value.replace('\\', "\\\\").replace('"', "\\\"")
+    value
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+        .replace('\r', "\\r")
+        .replace('\t', "\\t")
 }
 
 fn base_command() -> Command {
@@ -158,20 +153,25 @@ fn base_command() -> Command {
 
 fn run(
     command: &mut Command,
-    label: &str,
-    stdin: Option<&str>,
+    url: Option<&str>,
+    config: Option<&str>,
 ) -> Result<Vec<u8>> {
-    debug!(?command, label, "Run curl");
-    command.stdout(Stdio::piped()).stderr(Stdio::piped());
-    if stdin.is_some() {
-        command.stdin(Stdio::piped());
+    let label = url.unwrap_or("parallel HEAD batch");
+    // `--config -` must precede `-- <url>` so curl does not parse it as a URL.
+    if config.is_some() {
+        command.args(["--config", "-"]).stdin(Stdio::piped());
     } else {
         command.stdin(Stdio::null());
     }
+    if let Some(url) = url {
+        command.arg("--").arg(url);
+    }
+    debug!(?command, label, "Run curl");
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command
         .spawn()
         .with_context(|| format!("Failed to spawn curl for {label}"))?;
-    if let Some(input) = stdin {
+    if let Some(input) = config {
         let mut child_stdin = child
             .stdin
             .take()

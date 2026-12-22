@@ -5,7 +5,6 @@ use std::path::Path;
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::anyhow;
-use anyhow::bail;
 use anyhow::ensure;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
@@ -51,13 +50,9 @@ impl SriHash {
             hex.len()
         );
         let mut digest = [0_u8; SHA256_DIGEST_BYTES];
-        let (hex_pairs, _) = hex.as_bytes().as_chunks::<2>();
-        for (byte, &[high_nibble, low_nibble]) in
-            digest.iter_mut().zip(hex_pairs)
-        {
-            *byte = (hex_nibble_value(high_nibble, hex)? << 4)
-                | hex_nibble_value(low_nibble, hex)?;
-        }
+        hex::decode_to_slice(hex, &mut digest).with_context(|| {
+            format!("Invalid hexadecimal checksum {hex:?}")
+        })?;
         Ok(Self(digest))
     }
 }
@@ -228,15 +223,6 @@ pub fn write_atomic(path: &Path, content: &[u8]) -> Result<bool> {
             format!("Failed to persist {}", path.display())
         })?;
     Ok(true)
-}
-
-fn hex_nibble_value(ascii_hex: u8, hex: &str) -> Result<u8> {
-    match ascii_hex {
-        b'0'..=b'9' => Ok(ascii_hex - b'0'),
-        b'a'..=b'f' => Ok(ascii_hex - b'a' + 10),
-        b'A'..=b'F' => Ok(ascii_hex - b'A' + 10),
-        _ => bail!("Invalid hexadecimal checksum {hex:?}"),
-    }
 }
 
 #[cfg(test)]

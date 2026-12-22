@@ -19,6 +19,7 @@ use crate::pin::SriHash;
 
 const ERROR_TAIL_LINES: usize = 20;
 const MISMATCH_PREFIX: &str = "hash mismatch in fixed-output derivation '";
+const EVAL_INPUT_ENV: &str = "NIX_HERDER_INPUT";
 
 pub fn prefetch_github_tag(
     owner: &str,
@@ -109,15 +110,8 @@ where
         .context("Failed to write nix eval input")?;
     input_file.flush()?;
 
-    let input_path = input_file
-        .path()
-        .to_str()
-        .context("Temp file path is not valid UTF-8")?;
-    let quoted_path = serde_json::to_string(input_path)
-        .context("Failed to quote temp file path")?
-        .replace("${", "\\${");
     let expression = format!(
-        "let input = builtins.fromJSON (builtins.readFile {quoted_path}); \
+        "let input = builtins.fromJSON (builtins.readFile (builtins.getEnv \"{EVAL_INPUT_ENV}\")); \
          flake = builtins.getFlake input.root; \
          args = input.args; \
          in {body}"
@@ -126,6 +120,7 @@ where
     debug!("Run nix eval");
     trace!(%expression, "nix eval expression");
     let output = Command::new("nix")
+        .env(EVAL_INPUT_ENV, input_file.path())
         .args(["eval", "--json", "--impure", "--expr", &expression])
         .output()
         .context("Failed to run nix eval")?;
@@ -256,12 +251,10 @@ fn extract_mismatch_hash(
 ) -> Option<String> {
     let target_name = derivation_name(derivation_path);
     let cleaned = strip_str(stderr).to_string();
-    let mut rest = cleaned.as_str();
-    while let Some(start_index) = rest.find(MISMATCH_PREFIX) {
-        let (path, after) = rest
-            .get(start_index + MISMATCH_PREFIX.len()..)
-            .and_then(|after_prefix| after_prefix.split_once('\''))?;
-        let block = after.split(MISMATCH_PREFIX).next().unwrap_or(after);
+    for section in cleaned.split(MISMATCH_PREFIX).skip(1) {
+        let Some((path, block)) = section.split_once('\'') else {
+            continue;
+        };
         let matches_derivation = path == derivation_path
             || (derivation_name(path) == target_name
                 && field_value(block, "specified:")
@@ -269,7 +262,6 @@ fn extract_mismatch_hash(
         if matches_derivation {
             return field_value(block, "got:").map(str::to_owned);
         }
-        rest = after;
     }
     None
 }

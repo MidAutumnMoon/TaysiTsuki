@@ -56,19 +56,14 @@ pub fn plan(
         evaluated.out_paths.len()
     );
 
-    let store_hashes: Vec<&str> = evaluated
-        .out_paths
-        .iter()
-        .map(|path| extract_store_hash(path))
-        .collect::<Result<_>>()?;
-
     let mut uncached: Vec<(&'static str, BuildCost, &str)> = builds
         .iter()
-        .zip(&store_hashes)
-        .map(|((&attr_path, &cost), &store_hash)| {
-            (attr_path, cost, store_hash)
+        .zip(&evaluated.out_paths)
+        .map(|((&attr_path, &cost), out_path)| {
+            let store_hash = extract_store_hash(out_path)?;
+            Ok((attr_path, cost, store_hash))
         })
-        .collect();
+        .collect::<Result<_>>()?;
 
     for origin in [CACHIX_ORIGIN, NIXOS_CACHE_ORIGIN] {
         if uncached.is_empty() {
@@ -195,7 +190,7 @@ fn pack_batches(
     let ideal_batch_count = total_seconds
         .saturating_sub(overhead_seconds)
         .div_ceil(target_batch_seconds);
-    let max_batch_count = max_batches.max(1).min(items.len());
+    let max_batch_count = max_batches.clamp(1, items.len());
     let batch_count = usize::try_from(ideal_batch_count)
         .unwrap_or(max_batch_count)
         .clamp(1, max_batch_count);
@@ -211,11 +206,7 @@ fn pack_batches(
     for (attr_path, duration) in sorted_items {
         if let Some((load_seconds, targets)) = batches
             .iter_mut()
-            .enumerate()
-            .min_by_key(|(index, (load_seconds, _))| {
-                (*load_seconds, *index)
-            })
-            .map(|(_, batch)| batch)
+            .min_by_key(|(load_seconds, _)| *load_seconds)
         {
             *load_seconds += duration;
             targets.push(attr_path.to_owned());

@@ -12,10 +12,6 @@ use crate::pin::SriHash;
 
 const GITHUB_API_ORIGIN: &str = "https://api.github.com";
 const GITHUB_ORIGIN: &str = "https://github.com";
-const ISO_DATE_LENGTH: usize = "YYYY-MM-DD".len();
-const ISO_YEAR_LENGTH: usize = 4;
-const ISO_MONTH_LENGTH: usize = 2;
-const ISO_DAY_LENGTH: usize = 2;
 const PKT_LENGTH_BYTES: usize = 4;
 const GIT_SHA1_HEX_LENGTH: usize = 40;
 
@@ -152,18 +148,10 @@ pub fn commit_date(
     repo: &str,
     commit: &str,
 ) -> Result<String> {
-    #[derive(Deserialize)]
-    struct CommitResponse {
-        commit: CommitBody,
-    }
-    #[derive(Deserialize)]
-    struct CommitBody {
-        committer: CommitAuthor,
-    }
-    #[derive(Deserialize)]
-    struct CommitAuthor {
-        date: String,
-    }
+    use serde_json::Value;
+    use time::OffsetDateTime;
+    use time::UtcOffset;
+    use time::format_description::well_known::Rfc3339;
 
     let url = format!(
         "{GITHUB_API_ORIGIN}/repos/{owner}/{repo}/commits/{commit}"
@@ -171,43 +159,26 @@ pub fn commit_date(
     let body = curl::get_github(&url).with_context(|| {
         format!("Failed to fetch commit {commit} for {owner}/{repo}")
     })?;
-    let parsed: CommitResponse = serde_json::from_slice(&body)
+    let parsed: Value = serde_json::from_slice(&body).with_context(|| {
+        format!(
+            "Failed to parse commit JSON for {owner}/{repo}@{commit}"
+        )
+    })?;
+    let raw_date = parsed
+        .pointer("/commit/committer/date")
+        .and_then(Value::as_str)
         .with_context(|| {
             format!(
-                "Failed to parse commit JSON for {owner}/{repo}@{commit}"
+                "Commit JSON missing /commit/committer/date for {owner}/{repo}@{commit}"
             )
         })?;
-    let date = parsed
-        .commit
-        .committer
-        .date
-        .get(..ISO_DATE_LENGTH)
-        .with_context(|| {
+    let timestamp =
+        OffsetDateTime::parse(raw_date, &Rfc3339).with_context(|| {
             format!(
-                "Commit date {:?} is shorter than YYYY-MM-DD",
-                parsed.commit.committer.date
+                "Unexpected commit date format {raw_date:?} for {owner}/{repo}@{commit}"
             )
         })?;
-    ensure!(
-        is_iso_date(date),
-        "Unexpected commit date format {date:?} for {owner}/{repo}@{commit}"
-    );
-    Ok(date.to_owned())
-}
-
-fn is_iso_date(date: &str) -> bool {
-    let mut parts = date.split('-');
-    let (Some(year), Some(month), Some(day), None) =
-        (parts.next(), parts.next(), parts.next(), parts.next())
-    else {
-        return false;
-    };
-    year.len() == ISO_YEAR_LENGTH
-        && month.len() == ISO_MONTH_LENGTH
-        && day.len() == ISO_DAY_LENGTH
-        && [year, month, day]
-            .into_iter()
-            .all(|part| part.bytes().all(|byte| byte.is_ascii_digit()))
+    Ok(timestamp.to_offset(UtcOffset::UTC).date().to_string())
 }
 
 /// Parses a Git Smart HTTP protocol v0 ref advertisement made of pkt-lines.

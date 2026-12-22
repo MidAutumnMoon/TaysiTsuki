@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::Condvar;
 use std::sync::Mutex;
@@ -648,19 +647,21 @@ fn format_pin_summary(
     release_notes_url: Option<&str>,
 ) -> String {
     let headline = format_pin_change(old_pin, new_pin);
-    let mut summary = format!("## {package_name}\n\n{headline}");
     let diff_url = old_pin
         .and_then(|old| github::compare_url(&old.source, &new_pin.source));
     let links = [
-        diff_url.as_deref().map(|url| ("Diff", url)),
-        release_notes_url.map(|url| ("Release notes", url)),
-    ];
-    let mut separator = "\n\n";
-    for (label, url) in links.into_iter().flatten() {
-        write!(summary, "{separator}- {label}: {url}").unwrap_or_default();
-        separator = "\n";
+        diff_url.as_deref().map(|url| format!("- Diff: {url}")),
+        release_notes_url.map(|url| format!("- Release notes: {url}")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join("\n");
+    if links.is_empty() {
+        format!("## {package_name}\n\n{headline}")
+    } else {
+        format!("## {package_name}\n\n{headline}\n\n{links}")
     }
-    summary
 }
 
 fn short_commit(commit: &str) -> &str {

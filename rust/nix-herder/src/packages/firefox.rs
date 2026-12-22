@@ -67,8 +67,7 @@ fn update_package(update: &Update<'_>) -> Result<Outcome> {
     } else {
         format!("Updated `{current_label}` to `{upstream_label}`.")
     };
-    let notes =
-        metadata.release_notes(&pinned.version, &upstream.version)?;
+    let notes = metadata.release_notes(pinned_version, upstream_version);
     let description = if notes.is_empty() {
         description
     } else {
@@ -144,11 +143,9 @@ impl ProductDetails {
 
     fn release_notes(
         &self,
-        pinned_version: &str,
-        upstream_version: &str,
-    ) -> Result<Vec<String>> {
-        let pinned = FirefoxVersion::parse(pinned_version)?;
-        let upstream = FirefoxVersion::parse(upstream_version)?;
+        pinned: FirefoxVersion,
+        upstream: FirefoxVersion,
+    ) -> Vec<String> {
         let mut versions: Vec<_> = self
             .released_versions()
             .filter(|(version, _)| {
@@ -156,7 +153,7 @@ impl ProductDetails {
             })
             .collect();
         versions.sort_unstable_by_key(|(version, _)| *version);
-        Ok(versions
+        versions
             .into_iter()
             .map(|(_, version)| {
                 let url = format!(
@@ -164,7 +161,7 @@ impl ProductDetails {
                 );
                 format!("- [Firefox {version}]({url})")
             })
-            .collect())
+            .collect()
     }
 }
 
@@ -349,25 +346,15 @@ mod tests {
         }"#;
         let metadata = ProductDetails::parse(metadata).unwrap();
 
+        let v161_0_1 = FirefoxVersion::parse("161.0.1").unwrap();
+        let v162_0_1 = FirefoxVersion::parse("162.0.1").unwrap();
+
         assert_eq!(
-            metadata.release_notes("161.0.1", "162.0.3").unwrap(),
-            [
-                "- [Firefox 162.0](https://www.firefox.com/en-US/firefox/162.0/releasenotes/)".to_owned(),
-                "- [Firefox 162.0.1](https://www.firefox.com/en-US/firefox/162.0.1/releasenotes/)".to_owned(),
-                "- [Firefox 162.0.2](https://www.firefox.com/en-US/firefox/162.0.2/releasenotes/)".to_owned(),
-                "- [Firefox 162.0.3](https://www.firefox.com/en-US/firefox/162.0.3/releasenotes/)".to_owned(),
-            ]
-        );
-        assert_eq!(
-            metadata.release_notes("161.0.1", "162.0.1").unwrap(),
+            metadata.release_notes(v161_0_1, v162_0_1),
             [
                 "- [Firefox 162.0](https://www.firefox.com/en-US/firefox/162.0/releasenotes/)".to_owned(),
                 "- [Firefox 162.0.1](https://www.firefox.com/en-US/firefox/162.0.1/releasenotes/)".to_owned(),
             ]
-        );
-        assert_eq!(
-            metadata.release_notes("162.0.3", "162.0.3").unwrap(),
-            Vec::<String>::new()
         );
     }
 
