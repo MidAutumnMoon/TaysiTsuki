@@ -15,7 +15,9 @@ use rayon::iter::ParallelIterator as _;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tracing::debug;
-use tracing::debug_span;
+use tracing::error;
+use tracing::info;
+use tracing::info_span;
 
 use crate::github;
 use crate::github::Asset;
@@ -245,6 +247,12 @@ impl Update<'_> {
         if self.run.mode == Mode::Check {
             return Some(Outcome::stale(current, latest_version));
         }
+        info!(
+            current,
+            latest = latest_version,
+            force = self.run.force,
+            "Update needed"
+        );
         None
     }
 
@@ -264,6 +272,12 @@ impl Update<'_> {
                 short_commit(latest_commit),
             ));
         }
+        info!(
+            current = short_commit(current_commit),
+            latest = short_commit(latest_commit),
+            force = self.run.force,
+            "Update needed"
+        );
         None
     }
 
@@ -468,6 +482,8 @@ fn execute(
         .build()
         .context("Failed to build worker thread pool")?;
 
+    info!(count = scheduled_updates.len(), ?mode, "Run package tasks");
+
     let results: Vec<(&'static str, Result<Outcome>)> =
         pool.install(|| {
             scheduled_updates
@@ -478,18 +494,53 @@ fn execute(
                         ?mode,
                         "Run package task"
                     );
-                    let result = debug_span!("package", package_name)
-                        .in_scope(|| {
-                            let update = Update {
-                                package_name,
-                                current_pin: run.pins.get(package_name),
-                                run: &run,
-                            };
-                            handler(&update)
-                        })
-                        .with_context(|| {
-                            format!("Failed to process {package_name}")
-                        });
+                    let result = info_span!(
+                        "package",
+                        package = package_name
+                    )
+                    .in_scope(|| {
+                        let update = Update {
+                            package_name,
+                            current_pin: run.pins.get(package_name),
+                            run: &run,
+                        };
+                        let result = handler(&update);
+                        match &result {
+                            Ok(outcome) => match &outcome.0 {
+                                OutcomeKind::UpToDate { version } => {
+                                    debug!(%version, "Up to date");
+                                }
+                                OutcomeKind::Stale { current, latest } => {
+                                    info!(%current, %latest, "Stale");
+                                }
+                                OutcomeKind::UpdatePin { pin, .. } => {
+                                    info!(
+                                        version = %pin.version,
+                                        "Prepared pin update"
+                                    );
+                                }
+                                OutcomeKind::WriteFile {
+                                    relative_path,
+                                    ..
+                                } => {
+                                    info!(
+                                        path = relative_path,
+                                        "Prepared file update"
+                                    );
+                                }
+                            },
+                            Err(error) => {
+                                error!(
+                                    error = %format_args!("{error:#}"),
+                                    "Package failed"
+                                );
+                            }
+                        }
+                        result
+                    })
+                    .with_context(|| {
+                        format!("Failed to process {package_name}")
+                    });
                     if result.is_err() {
                         run.cancel();
                     }
@@ -557,10 +608,12 @@ fn apply_writes(
     if pins_dirty {
         let content = pin::to_pretty_json_bytes(pin_file)?;
         pin::write_atomic(&root.join(pin::PINS_RELATIVE_PATH), &content)?;
+        info!(path = pin::PINS_RELATIVE_PATH, "Wrote pins file");
     }
 
     for (relative_path, bytes, summary_markdown) in file_writes {
         if pin::write_atomic(&root.join(relative_path), &bytes)? {
+            info!(path = relative_path, "Wrote file");
             summaries.push(summary_markdown);
         }
     }

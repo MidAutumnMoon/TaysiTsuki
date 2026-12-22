@@ -10,6 +10,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tempfile::NamedTempFile;
 use tracing::debug;
+use tracing::info;
+use tracing::trace;
 
 use crate::pin::Pin;
 use crate::pin::SriHash;
@@ -75,6 +77,7 @@ fn run_prefetch(args: &[&str]) -> Result<SriHash> {
     );
     let parsed: PrefetchOutput = serde_json::from_slice(&output.stdout)
         .context("Failed to parse nix store prefetch-file JSON")?;
+    debug!(hash = %parsed.hash, "Prefetched hash");
     SriHash::parse(&parsed.hash)
 }
 
@@ -123,6 +126,7 @@ where
     );
 
     debug!("Run nix eval");
+    trace!(%expression, "nix eval expression");
     let output = Command::new("nix")
         .args(["eval", "--json", "--impure", "--expr", &expression])
         .output()
@@ -154,7 +158,7 @@ pub fn compute_fixed_output_hash(
     let mut probe_pin = candidate.clone();
     probe_pin.hashes.insert(hash_name.to_owned(), SriHash::ZERO);
 
-    debug!(attr_path, derivation_subpath, "Evaluate FOD drvPath");
+    info!(attr_path, derivation_subpath, hash_name, "Resolve FOD hash");
     let derivation_path: String = eval_flake(
         root,
         &FixedOutputArgs {
@@ -168,6 +172,7 @@ pub fn compute_fixed_output_hash(
          in (pkgs.lib.getAttrFromPath (pkgs.lib.splitString \".\" args.derivationSubpath) pkg).drvPath",
     )
     .with_context(|| format!("Failed to evaluate {attr_path}.{derivation_subpath}"))?;
+    debug!(%derivation_path, "Evaluated FOD drvPath");
 
     let show = Command::new("nix")
         .args(["derivation", "show", &derivation_path])
@@ -177,6 +182,10 @@ pub fn compute_fixed_output_hash(
         show.status.success(),
         "nix derivation show failed for {derivation_path}:\n{}",
         last_stderr_lines(&show.stderr)
+    );
+    trace!(
+        json = %String::from_utf8_lossy(&show.stdout),
+        "nix derivation show output"
     );
     let hash = derivation_output_hash(&show.stdout, &derivation_path)?
         .with_context(|| {
@@ -188,6 +197,7 @@ pub fn compute_fixed_output_hash(
         is_zero_hash(&hash),
         "{attr_path}.{derivation_subpath} kept hash {hash:?} after overriding {hash_name}"
     );
+    debug!(%derivation_path, %hash, "Verified FOD probe hash");
 
     let target = format!("{derivation_path}^out");
     debug!(%target, "Build FOD oracle");
@@ -207,6 +217,7 @@ pub fn compute_fixed_output_hash(
                 last_stderr_lines(&build.stderr)
             )
         })?;
+    info!(attr_path, hash_name, hash = %got, "Resolved FOD hash");
     SriHash::parse(&got)
 }
 

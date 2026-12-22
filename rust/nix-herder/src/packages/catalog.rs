@@ -298,7 +298,7 @@ fn nushell(registry: &mut Registry) {
         update.resolve_fixed_output_hash(
             &mut pin,
             "cargoHash",
-            "cargoDeps",
+            "cargoDeps.vendorStaging",
         )?;
         Ok(update.write_pin(pin, Some(&release.html_url)))
     });
@@ -343,7 +343,7 @@ fn shadowsocks(registry: &mut Registry) {
         update.resolve_fixed_output_hash(
             &mut pin,
             "cargoHash",
-            "cargoDeps",
+            "cargoDeps.vendorStaging",
         )?;
         Ok(update.write_pin(pin, Some(&release.html_url)))
     });
@@ -382,7 +382,7 @@ fn cryslen(registry: &mut Registry) {
         update.resolve_fixed_output_hash(
             &mut pin,
             "cargoHash",
-            "cargoDeps",
+            "cargoDeps.vendorStaging",
         )?;
         Ok(update.write_pin(pin, None))
     });
@@ -400,7 +400,7 @@ fn inori(registry: &mut Registry) {
         update.resolve_fixed_output_hash(
             &mut pin,
             "cargoHash",
-            "cargoDeps",
+            "cargoDeps.vendorStaging",
         )?;
         Ok(update.write_pin(pin, None))
     });
