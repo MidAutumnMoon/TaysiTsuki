@@ -28,11 +28,11 @@
         "fetcher": "github",
         "owner": "MidAutumnMoon",
         "repo": "cryslen",
-        "rev": "358d3fdab497373c646e3d79065a2dd8513aa8ca",
-        "hash": "sha256-RrsVfP45d+AI3WXz87wpg1AWLbjvYZJ/kQo/ekmoGHI="
+        "rev": "4a21819f8de19cd2900dfbaf181513f195b683f7",
+        "hash": "sha256-4SWujtFR5aBoJyvOy1DAkUO5El6jCp7rIBWeoNBILeI="
       },
       "hashes": {
-        "cargoHash": "sha256-CfX2OPFz+rQJCVE0AGmlUDuzCqgLFoKraE3ZEZt1fFg="
+        "cargoHash": "sha256-jXyKn6nTXnbmMQAkDSwHvE6F5BdZL/Gt/yuM06x8E1w="
       }
     },
     "dnscrypt": {
@@ -80,24 +80,24 @@
       }
     },
     "magpie": {
-      "version": "0.1.7041",
+      "version": "0.1.7060",
       "src": {
         "fetcher": "github",
         "owner": "yetone",
         "repo": "magpie",
-        "tag": "v0.1.7041",
-        "hash": "sha256-ghfqiup7ak6dSnCpd67i7fosRo5g9R/U7O7WobXwyGo="
+        "tag": "v0.1.7060",
+        "hash": "sha256-w18yX+w67GadRfnZg+qhb/FZeDa0+QqrL6xmg+3lmkE="
       },
       "hashes": {
         "vendorHash": "sha256-abIR7/UhljflfPlRyKOJRUlT2VRpG/ytAW1ADlv4GSU="
       }
     },
     "metacubexd": {
-      "version": "1.280.4",
+      "version": "1.281.1",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/MetaCubeX/metacubexd/releases/download/v1.280.4/compressed-dist.tgz",
-        "hash": "sha256-H7LWJefrp+5krzGzkkmpLPbeLosrC9C3G7bIArFOxPY="
+        "url": "https://github.com/MetaCubeX/metacubexd/releases/download/v1.281.1/compressed-dist.tgz",
+        "hash": "sha256-/J2pve6/rYF1hDecuVXTgYhBepYeO6Lwo0XeHN+bCx4="
       }
     },
     "monaspace": {
@@ -130,19 +130,19 @@
       }
     },
     "omp": {
-      "version": "19.8.6",
+      "version": "19.8.9",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.8.6/omp-linux-x64",
-        "hash": "sha256-22FELLiS/xV3EkJDIlUSGlatwW+CBNvg9P2NwELjbRQ="
+        "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.8.9/omp-linux-x64",
+        "hash": "sha256-nnvBIXmG7b9AwBP6ibQbztO4vv1Ce6znNtCqdEFRCOk="
       }
     },
     "peerbanhelper": {
-      "version": "9.7.0",
+      "version": "9.7.1",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/PBH-BTN/PeerBanHelper/releases/download/v9.7.0/PeerBanHelper_9.7.0.zip",
-        "hash": "sha256-dih73orCh379Nlg2A+hZ8wH6venuDSl3LxssPlCiSkc="
+        "url": "https://github.com/PBH-BTN/PeerBanHelper/releases/download/v9.7.1/PeerBanHelper_9.7.1.zip",
+        "hash": "sha256-MAEq54BJLx7/N6ov1WbltkK5ByYUM64CMMGaTlrL1rc="
       }
     },
     "playwright-cli": {
