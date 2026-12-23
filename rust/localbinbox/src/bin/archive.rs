@@ -1,4 +1,5 @@
 use std::env;
+use std::ffi::OsStr;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -11,6 +12,8 @@ use anyhow::ensure;
 use ino_cli as cli;
 use ino_iter::InoIter as _;
 use localbinbox::collect_read_dir;
+use localbinbox::escape_par2_name;
+use localbinbox::has_par2_wildcard;
 
 const SEVEN_ZIP: &str = match option_env!("CFG_7Z_PATH") {
     Some(path) => path,
@@ -24,6 +27,7 @@ struct CliOpts {
     no_par: bool,
     keep_source: bool,
     quick: bool,
+    escape_archive_name: bool,
     inputs: Vec<PathBuf>,
 }
 
@@ -38,6 +42,10 @@ fn cli() -> cli::Command<CliOpts> {
                 .help("Don't remove source directories after archiving"),
             quick: cli::flag(('Q', "quick"))
                 .help("Store files without compression (-mx0)"),
+            escape_archive_name: cli::flag(('E', "escape-archive-name"))
+                .help(
+                    "Percent-encode '%', '*' and '?' in archive filenames"
+                ),
             inputs: cli::positional::<PathBuf>("INPUTS").many().help(
                 "Directories to archive. If not supplied, glob current \
                  directory automatically for directories",
@@ -52,18 +60,36 @@ struct Target {
 }
 
 impl Target {
-    fn from_dir(dir: PathBuf) -> Result<Self> {
-        let name = dir.file_name().with_context(|| {
+    fn from_dir(dir: PathBuf, escape_archive_name: bool) -> Result<Self> {
+        let dir_name = dir.file_name().with_context(|| {
             format!("Directory {} has no valid basename", dir.display())
         })?;
         let parent = dir.parent().with_context(|| {
             format!("Directory {} has no valid parent", dir.display())
         })?;
-        let mut archive_name = name.to_os_string();
-        archive_name.push(".7z");
-        let archive = parent.join(archive_name);
+
+        if escape_archive_name {
+            let archive =
+                archive_path(parent, &escape_par2_name(dir_name));
+            return Ok(Self { dir, archive });
+        }
+
+        let archive = archive_path(parent, dir_name);
+        ensure!(
+            !has_par2_wildcard(dir_name),
+            "par2 cannot handle wildcards in {}.\n\
+             Re-run with --escape-archive-name to write {}",
+            archive.display(),
+            archive_path(parent, &escape_par2_name(dir_name)).display(),
+        );
         Ok(Self { dir, archive })
     }
+}
+
+fn archive_path(parent: &Path, dir_name: &OsStr) -> PathBuf {
+    let mut archive_name = dir_name.to_os_string();
+    archive_name.push(".7z");
+    parent.join(archive_name)
 }
 
 fn main() -> Result<()> {
@@ -71,11 +97,12 @@ fn main() -> Result<()> {
         no_par,
         keep_source,
         quick,
+        escape_archive_name,
         inputs,
     } = cli().parse_or_exit();
 
     let cwd = env::current_dir().context("Failed to get CWD")?;
-    let targets = resolve_targets(&cwd, &inputs)?;
+    let targets = resolve_targets(&cwd, &inputs, escape_archive_name)?;
 
     for target in &targets {
         create_verified_archive(target, quick).with_context(|| {
@@ -109,7 +136,11 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-fn resolve_targets(cwd: &Path, inputs: &[PathBuf]) -> Result<Vec<Target>> {
+fn resolve_targets(
+    cwd: &Path,
+    inputs: &[PathBuf],
+    escape_archive_name: bool,
+) -> Result<Vec<Target>> {
     let dirs: Vec<PathBuf> = if inputs.is_empty() {
         anstream::eprintln!(
             "{WARN_STYLE}No inputs, glob CWD for directories{WARN_STYLE:#}"
@@ -140,7 +171,9 @@ fn resolve_targets(cwd: &Path, inputs: &[PathBuf]) -> Result<Vec<Target>> {
             .collect()
     };
 
-    dirs.into_iter().map(Target::from_dir).collect()
+    dirs.into_iter()
+        .map(|dir| Target::from_dir(dir, escape_archive_name))
+        .collect()
 }
 
 fn create_verified_archive(target: &Target, quick: bool) -> Result<()> {

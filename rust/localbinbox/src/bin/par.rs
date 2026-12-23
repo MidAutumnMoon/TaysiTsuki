@@ -14,6 +14,7 @@ use anyhow::ensure;
 use ino_iter::InoIter as _;
 use itertools::Itertools as _;
 use localbinbox::collect_read_dir;
+use localbinbox::has_par2_wildcard;
 
 const CFG_PAR2: Option<&str> = option_env!("CFG_PAR2");
 const INFO_STYLE: Style = AnsiColor::Blue.on_default();
@@ -41,8 +42,8 @@ fn main() -> Result<()> {
             .collect_vec()
     };
 
-    // Parse every input before generating anything, so a bad path
-    // aborts the run before a single volume exists.
+    // Resolve all inputs before creating any volumes, so a bad one
+    // leaves no partial output.
     let inputs = paths
         .into_iter()
         .map(Input::parse)
@@ -50,73 +51,50 @@ fn main() -> Result<()> {
 
     for input in &inputs {
         par2(input).with_context(|| {
-            format!("Error while processing {}", input.path().display())
+            format!("Error while processing {}", input.path.display())
         })?;
     }
 
     Ok(())
 }
 
-/// A validated par2 input.
-enum Input {
-    /// The file itself gets one recovery volume.
-    File(PathBuf),
-    /// Every immediate regular file gets one recovery volume.
-    Dir(PathBuf),
+struct Input {
+    path: PathBuf,
+    source_files: Vec<SourceFile>,
 }
 
 impl Input {
-    /// Classify an existing, absolute path. Symlinks are followed,
-    /// not rejected — rare for this tool's inputs.
     fn parse(path: PathBuf) -> Result<Self> {
         ensure!(path.is_absolute(), "{} is not absolute", path.display());
-        if path.is_file() {
+        let source_files = if path.is_file() {
             anstream::eprintln!("{WARN_STYLE}File mode{WARN_STYLE:#}");
-            Ok(Self::File(path))
+            // Explicit inputs are protected even when named `.par2`.
+            vec![SourceFile::new(&path)?]
         } else if path.is_dir() {
             anstream::eprintln!(
                 "{WARN_STYLE}Directory mode{WARN_STYLE:#}"
             );
-            Ok(Self::Dir(path))
-        } else {
-            bail!("{} is neither file nor dir", path.display())
-        }
-    }
-
-    fn path(&self) -> &Path {
-        match self {
-            Self::File(path) | Self::Dir(path) => path,
-        }
-    }
-
-    /// The files that each get a `<name>.par2` recovery volume.
-    fn src_files(&self) -> Result<Vec<SrcFile>> {
-        match self {
-            // Explicit input is always protected, even a `.par2` —
-            // the user named it.
-            Self::File(path) => Ok(vec![SrcFile::new(path)?]),
-            // Non-recursive: immediate regular files only. This
-            // tool's own `*.par2` outputs are skipped, so reruns
-            // don't par2 the par2 files.
-            Self::Dir(dir) => collect_read_dir(dir)?
+            // Non-recursive, skipping our own `*.par2` outputs on reruns.
+            collect_read_dir(&path)?
                 .into_iter()
                 .select(|path| path.is_file() && !is_par2_name(path))
-                .map(|path| SrcFile::new(&path))
-                .collect(),
-        }
+                .map(|path| SourceFile::new(&path))
+                .collect::<Result<Vec<_>>>()?
+        } else {
+            bail!("{} is neither file nor dir", path.display());
+        };
+        Ok(Self { path, source_files })
     }
 }
 
 /// A regular file to protect, addressed the way par2 handles it:
 /// by basename, inside its own parent directory.
-struct SrcFile {
+struct SourceFile {
     parent: PathBuf,
     name: String,
 }
 
-impl SrcFile {
-    /// Split an absolute regular file into parent + UTF-8 basename.
-    /// That precondition is established by [`Input::src_files`].
+impl SourceFile {
     fn new(path: &Path) -> Result<Self> {
         let name = path
             .file_name()
@@ -125,6 +103,12 @@ impl SrcFile {
                 format!("{} has no UTF-8 basename", path.display())
             })?
             .to_owned();
+        ensure!(
+            !has_par2_wildcard(OsStr::new(&name)),
+            "{} contains '*' or '?', which par2 cannot handle; rename \
+             it or use `,archive --escape-archive-name`",
+            path.display(),
+        );
         let parent = path
             .parent()
             .with_context(|| format!("{} has no parent", path.display()))?
@@ -135,19 +119,18 @@ impl SrcFile {
 
 /// Generate one `<name>.par2` recovery volume per source file.
 fn par2(input: &Input) -> Result<()> {
-    let src_files = input.src_files()?;
     anstream::eprintln!(
         "{WARN_STYLE}Par2archive for {}{WARN_STYLE:#}",
-        input.path().display()
+        input.path.display()
     );
-    for src in &src_files {
-        create_par2_volume(src)?;
+    for source_file in &input.source_files {
+        create_par2_volume(source_file)?;
     }
     Ok(())
 }
 
-fn create_par2_volume(src: &SrcFile) -> Result<()> {
-    let SrcFile { parent, name } = src;
+fn create_par2_volume(source_file: &SourceFile) -> Result<()> {
+    let SourceFile { parent, name } = source_file;
     anstream::eprintln!(
         "{INFO_STYLE}Par2archive file {name}{INFO_STYLE:#}"
     );
