@@ -1,0 +1,197 @@
+#!/usr/bin/env -S nu
+
+# Back up pictures referenced by a SillyTavern chara_card_v2 PNG.
+#
+# Usage: card-backup <card.png> [output_directory] [--dry-run]
+#   output_directory defaults to ./backups/<card title>/ (falls back to PNG stem)
+
+const usage = "usage: card-backup <card.png> [output_directory] [--dry-run]"
+const png_signature = 0x[89504E470D0A1A0A]
+const png_text_chunk_type = 0x[74455874] # "tEXt"
+const png_iend_chunk_type = 0x[49454E44] # "IEND"
+const chara_keyword = 0x[6368617261] # "chara"
+const text_keyword_separator = 0x[00]
+const chunk_length_size = 4
+const chunk_type_size = 4
+const chunk_crc_size = 4
+const max_name_length = 80
+const whitespace_regex = r#'\s+'#
+const unsafe_name_regex = r#'[^\w.\-]+'#
+
+def sanitize-name [name: string] {
+    $name
+    | str trim
+    | str replace --all -r $unsafe_name_regex "_"
+    | str replace -r r#'^\.+'# ""
+    | str substring -g 0..<$max_name_length
+}
+
+def read-card [card_path: path] {
+    let bytes = (open --raw $card_path | into binary)
+    let bytes_length = ($bytes | bytes length)
+    if not ($bytes | bytes starts-with $png_signature) {
+        error make {msg: "not a PNG (bad signature)"}
+    }
+
+    let chunk_header_size = ($chunk_length_size + $chunk_type_size)
+    mut chunk_start = ($png_signature | bytes length)
+    mut chara_base64 = ""
+    while $chunk_start + $chunk_header_size <= $bytes_length {
+        let chunk_length = ($bytes | bytes at $chunk_start..<($chunk_start + $chunk_length_size) | into int --endian big)
+        let chunk_type = ($bytes | bytes at ($chunk_start + $chunk_length_size)..<($chunk_start + $chunk_header_size))
+        let chunk_data_start = $chunk_start + $chunk_header_size
+        let chunk_data_end = $chunk_data_start + $chunk_length
+        if $chunk_data_end > $bytes_length {
+            error make {msg: "truncated PNG (chunk length exceeds file)"}
+        }
+        if $chunk_type == $png_text_chunk_type {
+            let chunk_data = ($bytes | bytes at $chunk_data_start..<$chunk_data_end)
+            let separator_index = ($chunk_data | bytes index-of $text_keyword_separator)
+            if $separator_index >= 0 and (($chunk_data | bytes at 0..<$separator_index) == $chara_keyword) {
+                $chara_base64 = ($chunk_data | bytes at ($separator_index + 1)..<($chunk_data | bytes length) | decode utf-8)
+                break
+            }
+        }
+        $chunk_start = $chunk_data_end + $chunk_crc_size
+        if $chunk_type == $png_iend_chunk_type { break }
+    }
+
+    if ($chara_base64 | is-empty) { return null }
+
+    let base64_payload = ($chara_base64 | str replace --all -r $whitespace_regex "" | str replace -r r#'=+$'# "")
+    let decoded_bytes = (try { $base64_payload | decode base64 --nopad } catch { error make {msg: "invalid base64 in chara chunk"} })
+    let json_text = (try { $decoded_bytes | decode utf-8 } catch {|error| error make {msg: $"invalid UTF-8 in chara chunk: ($error.msg)"} })
+    let card_json = (try { $json_text | from json --strict } catch {|error| error make {msg: $"invalid chara JSON: ($error.msg)"} })
+    let card_data = (try { $card_json | get -o data } catch { {} })
+    if ($card_data | describe | str starts-with "record") { $card_data } else { {} }
+}
+
+def --wrapped main [...arguments] {
+    let help_flags = ["--help" "-h"]
+    if ($arguments | any {|argument| $argument in $help_flags}) {
+        print $usage
+        exit 0
+    }
+    let dry_run_flags = ["--dry-run" "-n"]
+    let dry_run = ($arguments | any {|argument| $argument in $dry_run_flags})
+    let positional_arguments = ($arguments | where {|argument| $argument not-in $dry_run_flags})
+    if ($positional_arguments | is-empty) or (($positional_arguments | length) > 2) {
+        print -e $usage
+        exit 2
+    }
+
+    let card_path = ($positional_arguments | get 0)
+    let card_data = (try {
+        read-card $card_path
+    } catch {|error|
+        print -e $"failed to read card from ($card_path): ($error.msg)"
+        exit 1
+    })
+    if $card_data == null {
+        print -e $"no \"chara\" tEXt chunk found in ($card_path)"
+        exit 1
+    }
+
+    let card_title = ($card_data | get -o name | default "" | to text | str replace --all -r $whitespace_regex " " | str trim)
+    print $"card: ($card_title | default --empty '(none)')  <- ($card_path)"
+
+    let greetings_field = ($card_data | get -o alternate_greetings)
+    let alternate_greetings = if ($greetings_field | describe | str starts-with "list") { $greetings_field } else { [] }
+    let messages = ([
+        { label: "first_mes", text: ($card_data | get -o first_mes | default "" | to text) }
+        { label: "description", text: ($card_data | get -o description | default "" | to text) }
+    ] | append ($alternate_greetings | enumerate | each {|greeting|
+        { label: $"greeting_($greeting.index)", text: ($greeting.item | default "" | to text) }
+    }))
+
+    let markdown_image_regex = r#'(?i)!\[[^\]]*\]\((?<url>https?://[^\s)]+)\)'#
+    let bare_url_regex = r#'(?i)(?<url>https?://[^\s)"')\]]+)'#
+    let image_extension_regex = r#'(?i)\.(png|jpe?g|gif|webp|bmp|svg|avif)$'#
+
+    let picture_urls = ($messages | each {|message|
+        let markdown_urls = ($message.text | parse -r $markdown_image_regex | each {|url_match|
+            { label: $message.label, url: $url_match.url }
+        })
+        let bare_urls = ($message.text | parse -r $bare_url_regex
+            | each {|url_match| $url_match.url | str replace -r '[.,;:!?]$' "" }
+            | where {|candidate_url|
+                let url_path = (try { $candidate_url | url parse } catch { {} } | get -o path | default "")
+                ($url_path | parse -r $image_extension_regex | length) > 0
+            }
+            | each {|url| { label: $message.label, url: $url } })
+        $markdown_urls | append $bare_urls
+    } | flatten | uniq-by url)
+
+    print $"scanned ($messages | length) text fields; found ($picture_urls | length) picture URLs."
+
+    if $dry_run {
+        for url_entry in $picture_urls {
+            print $"  [($url_entry.label)] ($url_entry.url)"
+        }
+        exit 0
+    }
+
+    let output_directory = if ($positional_arguments | length) > 1 {
+        $positional_arguments | get 1
+    } else {
+        let directory_name = (sanitize-name $card_title
+            | default --empty { sanitize-name ($card_path | path parse | get stem) }
+            | default --empty "card")
+        "backups" | path join $directory_name
+    }
+    try { mkdir $output_directory } catch {|error|
+        print -e $"failed to create output directory ($output_directory): ($error.msg)"
+        exit 1
+    }
+    print $"downloading to ($output_directory)/"
+
+    mut failure_count = 0
+    mut used_filenames = []
+    for url_entry in $picture_urls {
+        let label = $url_entry.label
+        let url = $url_entry.url
+        let success = (try {
+            let encoded_filename = ($url | url parse | get path | path basename)
+            let decoded_filename = (try { $encoded_filename | url decode } catch { $encoded_filename })
+            let safe_filename = ($decoded_filename | str replace --all -r $unsafe_name_regex "_" | default --empty "image")
+            let filename_parts = ($safe_filename | path parse)
+            let extension = if ($filename_parts.extension | is-empty) { "" } else { $".($filename_parts.extension)" }
+            let stem = if ($filename_parts.stem | is-empty) { $safe_filename } else { $filename_parts.stem }
+            mut destination = $"($label)__($safe_filename)"
+            mut duplicate_index = 0
+            while ($destination in $used_filenames) {
+                $duplicate_index = $duplicate_index + 1
+                $destination = $"($label)__($stem)_dup($duplicate_index)($extension)"
+            }
+            $used_filenames = ($used_filenames | append $destination)
+
+            let response = (http get --full --raw --allow-errors --max-time 30sec --headers {User-Agent: "Mozilla/5.0 (compatible; card-backup/1.0)"} $url)
+            if $response.status == null {
+                let error_message = ($response | get -o error | default "transport error")
+                print $"ERROR ($label) ($url) :: ($error_message)"
+                false
+            } else if $response.status < 200 or $response.status >= 300 {
+                print $"FAIL [($response.status)] ($label) ($url)"
+                false
+            } else {
+                let content_type = ($response.headers.response | where name == "content-type" | get -o value | first | default "?")
+                if not ($content_type | str starts-with "image/") {
+                    print $"WARN  ($label) ($url) :: unexpected content-type \"($content_type)\""
+                }
+                $response.body | save --raw --force ($output_directory | path join $destination)
+                let kilobytes = ((($response.body | into binary | bytes length) / 1024) | math round --precision 1)
+                print $"OK   ($label) -> ($destination)  ($kilobytes) KB, ($content_type)"
+                true
+            }
+        } catch {|error|
+            print $"ERROR ($label) ($url) :: ($error.msg)"
+            false
+        })
+        if not $success { $failure_count = $failure_count + 1 }
+    }
+
+    let success_count = (($picture_urls | length) - $failure_count)
+    print ""
+    print $"done. ($success_count) ok, ($failure_count) failed."
+    if $failure_count > 0 { exit 1 }
+}
