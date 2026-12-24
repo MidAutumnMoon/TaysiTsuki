@@ -11,4 +11,4 @@ Think of *Semantic Inlining* and *Semantic Compression*. Look at the whole featu
 
 Preserve behavior. Current structures are all negotiable. Refactor toward the cleanest, simplest, tightest implementation.
 
-The default scope is the current changeset unless stated otherwise.
+When reviewing, the default scope is the current changeset unless stated otherwise. But the scope of the refactoring MAY grows beyond the reviewed parts and touches other codes, if that results in high quality codes overall.
