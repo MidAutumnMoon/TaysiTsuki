@@ -183,48 +183,53 @@ pub fn commit_date(
 
 /// Parses a Git Smart HTTP protocol v0 ref advertisement made of pkt-lines.
 fn parse_head_ref(mut body: &[u8]) -> Result<String> {
+    const FLUSH_PACKET_LENGTH: usize = 0;
+
     while !body.is_empty() {
-        let header = body.get(..PKT_LENGTH_BYTES).context(
-            "Truncated pkt-line length in git ref advertisement",
-        )?;
-        let header_text = str::from_utf8(header).context(
-            "Non-UTF-8 pkt-line length in git ref advertisement",
-        )?;
-        let packet_length = usize::from_str_radix(header_text, 16)
-            .context(
+        let (header, remaining) =
+            body.split_first_chunk::<PKT_LENGTH_BYTES>().context(
+                "Truncated pkt-line length in git ref advertisement",
+            )?;
+        let mut packet_length = 0_usize;
+        for &byte in header {
+            let digit = (byte as char).to_digit(16).context(
                 "Invalid hex pkt-line length in git ref advertisement",
             )?;
-        if packet_length == 0 {
-            body = body.get(PKT_LENGTH_BYTES..).unwrap_or_default();
-            continue;
+            packet_length = packet_length * 16 + digit as usize;
         }
-        ensure!(
-            packet_length >= PKT_LENGTH_BYTES,
-            "Invalid pkt-line length {packet_length}"
-        );
-        let line = body
-            .get(PKT_LENGTH_BYTES..packet_length)
+        let payload_length = match packet_length {
+            FLUSH_PACKET_LENGTH => {
+                body = remaining;
+                continue;
+            }
+            PKT_LENGTH_BYTES.. => packet_length - PKT_LENGTH_BYTES,
+            1..PKT_LENGTH_BYTES => {
+                bail!("Invalid pkt-line length {packet_length}");
+            }
+        };
+        let (payload, remaining) = remaining
+            .split_at_checked(payload_length)
             .context("Truncated pkt-line body in git ref advertisement")?;
-        body = body.get(packet_length..).unwrap_or_default();
-        if line.starts_with(b"#") {
+        body = remaining;
+        if payload.starts_with(b"#") {
             continue;
         }
-        let line =
-            line.split(|&byte| byte == b'\0').next().unwrap_or_default();
-        let text = str::from_utf8(line)
-            .context("Non-UTF-8 ref line in git ref advertisement")?;
-        let Some((commit, ref_name)) = text.trim_end().split_once(' ')
+        let ref_entry = payload
+            .split_once(|&byte| byte == b'\0')
+            .map_or(payload, |(entry, _)| entry)
+            .trim_ascii_end();
+        let Some((commit, b"HEAD")) =
+            ref_entry.split_once(|&byte| byte == b' ')
         else {
             continue;
         };
-        if ref_name == "HEAD" {
-            ensure!(
-                commit.len() == GIT_SHA1_HEX_LENGTH
-                    && commit.bytes().all(|byte| byte.is_ascii_hexdigit()),
-                "Invalid HEAD commit OID {commit:?}"
-            );
-            return Ok(commit.to_owned());
-        }
+        ensure!(
+            commit.len() == GIT_SHA1_HEX_LENGTH
+                && commit.iter().all(u8::is_ascii_hexdigit),
+            "Invalid HEAD commit OID {:?}",
+            String::from_utf8_lossy(commit)
+        );
+        return Ok(str::from_utf8(commit)?.to_owned());
     }
     bail!("HEAD ref missing from advertisement")
 }
@@ -238,24 +243,24 @@ mod tests {
     use crate::pin::Source;
     use crate::pin::SriHash;
 
-    fn pkt_line(line: &str) -> Vec<u8> {
-        let mut out =
+    fn pkt_line(line: &[u8]) -> Vec<u8> {
+        let mut packet =
             format!("{:04x}", line.len() + PKT_LENGTH_BYTES).into_bytes();
-        out.extend_from_slice(line.as_bytes());
-        out
+        packet.extend_from_slice(line);
+        packet
     }
 
     #[test]
     fn parses_git_smart_http_head() {
         let mut advertisement = Vec::new();
         advertisement
-            .extend_from_slice(&pkt_line("# service=git-upload-pack\n"));
+            .extend_from_slice(&pkt_line(b"# service=git-upload-pack\n"));
         advertisement.extend_from_slice(b"0000");
         advertisement.extend_from_slice(&pkt_line(
-            "4a21819f8de19cd2900dfbaf181513f195b683f7 HEAD\0multi_ack symref=HEAD\n",
+            b"4a21819f8de19cd2900dfbaf181513f195b683f7 HEAD\0multi_ack symref=HEAD\n",
         ));
         advertisement.extend_from_slice(&pkt_line(
-            "4a21819f8de19cd2900dfbaf181513f195b683f7 refs/heads/main\n",
+            b"4a21819f8de19cd2900dfbaf181513f195b683f7 refs/heads/main\n",
         ));
         advertisement.extend_from_slice(b"0000");
 
