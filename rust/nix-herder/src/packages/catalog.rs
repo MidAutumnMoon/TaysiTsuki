@@ -253,7 +253,7 @@ fn caddy(registry: &mut Registry) {
 }
 
 fn dnscrypt(registry: &mut Registry) {
-    registry.build("tsuki.dnscrypt", BuildCost::Light);
+    registry.build("tsuki.dnscrypt", BuildCost::Trivial);
     registry.update("dnscrypt", |update| {
         let release =
             github::latest_release("DNSCrypt", "dnscrypt-proxy")?;
@@ -267,7 +267,7 @@ fn dnscrypt(registry: &mut Registry) {
 }
 
 fn hysteria(registry: &mut Registry) {
-    registry.build("tsuki.hysteria", BuildCost::Medium);
+    registry.build("tsuki.hysteria", BuildCost::Light);
     registry.update("hysteria", |update| {
         let release = github::latest_release("HyNetworks", "hysteria")?;
         let version = release.strip_tag("app/v")?;
@@ -321,7 +321,7 @@ fn nushell(registry: &mut Registry) {
 }
 
 fn playwright_cli(registry: &mut Registry) {
-    registry.build("tsuki.playwright-cli", BuildCost::Light);
+    registry.build("tsuki.playwright-cli", BuildCost::Trivial);
     registry.update("playwright-cli", |update| {
         let release =
             github::latest_release("microsoft", "playwright-cli")?;
@@ -347,7 +347,7 @@ fn playwright_cli(registry: &mut Registry) {
 }
 
 fn shadowsocks(registry: &mut Registry) {
-    registry.build("tsuki.shadowsocks", BuildCost::Medium);
+    registry.build("tsuki.shadowsocks", BuildCost::Light);
     registry.update("shadowsocks", |update| {
         let release =
             github::latest_release("shadowsocks", "shadowsocks-rust")?;
@@ -387,7 +387,7 @@ fn sillytavern(registry: &mut Registry) {
 // --- GitHub HEAD commit builds ---
 
 fn cryslen(registry: &mut Registry) {
-    registry.build("tsuki.cryslen", BuildCost::Heavy);
+    registry.build("tsuki.cryslen", BuildCost::Medium);
     registry.update("cryslen", |update| {
         let (owner, repo) = ("MidAutumnMoon", "cryslen");
         let commit = github::head_commit(owner, repo)?;
@@ -405,7 +405,7 @@ fn cryslen(registry: &mut Registry) {
 }
 
 fn inori(registry: &mut Registry) {
-    registry.build("tsuki.inori", BuildCost::Heavy);
+    registry.build("tsuki.inori", BuildCost::Light);
     registry.update("inori", |update| {
         let (owner, repo) = ("MidAutumnMoon", "InOri");
         let commit = github::head_commit(owner, repo)?;
@@ -440,14 +440,22 @@ fn sillytavern_token_estimate(registry: &mut Registry) {
 
 /// Targets built in CI without an upstream updater (flake.lock, first-party, or manual).
 fn ci_only(registry: &mut Registry) {
+    registry.build("tsuki.fish", BuildCost::Heavy);
     registry.build("tsuki.helix", BuildCost::Heavy);
     registry.build("tsuki.lny", BuildCost::Light);
-    registry.build("tsuki.mimic-cloud-init", BuildCost::Light);
+    registry.build("tsuki.localbinbox", BuildCost::Light);
+    registry.build("tsuki.mimic-cloud-init", BuildCost::Trivial);
     registry.build("tsuki.niri", BuildCost::Heavy);
     registry.build("tsuki.nix-herder", BuildCost::Light);
+    registry.build("tsuki.psd-rs", BuildCost::Medium);
+    registry.build("tsuki.system76-scheduler-niri", BuildCost::Medium);
     registry.build("tsuki.zcode", BuildCost::Trivial);
 
+    registry.build("kdePackages.fcitx5-chinese-addons", BuildCost::Medium);
+    registry.build("luciole", BuildCost::Huge);
     registry.build("sops-install-secrets", BuildCost::Light);
-    registry.build("sudo-rs", BuildCost::Light);
-    registry.build("zram-generator", BuildCost::Light);
+    registry.build("sudo-rs", BuildCost::Trivial);
+    registry.build("xremap-niri", BuildCost::Heavy);
+    registry.build("yt-dlp", BuildCost::Light);
+    registry.build("zram-generator", BuildCost::Trivial);
 }

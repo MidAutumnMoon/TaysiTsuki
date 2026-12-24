@@ -115,6 +115,10 @@ in rec {
         jsRuntime = prev.nodejs;
     };
 
+    xremap-niri = prev.xremap.override {
+        withVariant = "niri";
+    };
+
     zram-generator =
         lib.onceride prev.zram-generator
         { rustPlatform = tsuki.rust; }

@@ -37,6 +37,7 @@ pub enum BuildCost {
     Light,
     Medium,
     Heavy,
+    Huge,
 }
 
 impl BuildCost {
@@ -46,6 +47,7 @@ impl BuildCost {
             Self::Light => 60,
             Self::Medium => 3 * 60,
             Self::Heavy => 8 * 60,
+            Self::Huge => 25 * 60,
         }
     }
 }

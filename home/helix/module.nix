@@ -6,7 +6,8 @@
         tsuki.helix
         ripgrep
         fd
-        nixd
+        # Temporarily disabled: broken against LLVM 23 (nix-community/nixd#948, NixOS/nixpkgs#606829).
+        # nixd
     ];
 
     xdg.config."helix".live = ./.;

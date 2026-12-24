@@ -3,7 +3,7 @@
 {
     services.xremap = {
         enable = true;
-        package = pkgs.xremap.override { withVariant = "niri"; };
+        package = pkgs.xremap-niri;
         serviceMode = "user";
         userName = "teapot";
     };
