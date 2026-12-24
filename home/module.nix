@@ -36,6 +36,8 @@
         moonlight-qt
         dufs
 
+        elan
+
         nodejs
         pnpm_12
     ];
