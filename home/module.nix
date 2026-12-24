@@ -21,7 +21,14 @@
         ncdu
         # shellcheck
         gh
-        easyeffects
+        # Keep lsp-plugins (Equalizer) and libbs2b (Crossfeed); drop unused plugin packs.
+        (easyeffects.override {
+            calf = emptyDirectory;
+            deepfilternet = emptyDirectory;
+            mda_lv2 = emptyDirectory;
+            x42-plugins = emptyDirectory;
+            zam-plugins = emptyDirectory;
+        })
         age
         # tsuki.feishin
         uv

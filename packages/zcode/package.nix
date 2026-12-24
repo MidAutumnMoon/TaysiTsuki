@@ -92,8 +92,25 @@ let
             touch $out
         '';
 
+    # buildFHSEnv pulls pkgs.glibcLocales unconditionally; match the host locale set.
+    trimmedLocales = pkgs.glibcLocales.override {
+        allLocales = false;
+        locales = [
+            "C.UTF-8/UTF-8"
+            "en_US.UTF-8/UTF-8"
+        ];
+    };
+
+    buildFHSEnvTrimmed = buildFHSEnv.override {
+        callPackage = fn: args: pkgs.callPackage fn (args // {
+            pkgs = pkgs // {
+                glibcLocales = trimmedLocales;
+            };
+        });
+    };
+
 in
-buildFHSEnv {
+buildFHSEnvTrimmed {
     pname = "zcode";
     version = unwrapped.version;
 

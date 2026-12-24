@@ -4,7 +4,6 @@
     # ref: https://gist.github.com/linhusp/05f8f7e0af3fa0fbb944dec17a75aa78
     packages = with pkgs; [
         kdePackages.dolphin
-        kdePackages.dolphin-plugins
         kdePackages.ffmpegthumbs
         kdePackages.kded
         kdePackages.qt6ct
