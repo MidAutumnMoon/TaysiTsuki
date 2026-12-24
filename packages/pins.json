@@ -88,16 +88,16 @@
       }
     },
     "magpie": {
-      "version": "0.1.7445",
+      "version": "0.1.7522",
       "src": {
         "fetcher": "github",
         "owner": "yetone",
         "repo": "magpie",
-        "tag": "v0.1.7445",
-        "hash": "sha256-Z141Jof7GDztSUj7q/4S8K9dh109zUtEsdYohajsxv0="
+        "tag": "v0.1.7522",
+        "hash": "sha256-LVAdE6i1tzd5Z2HIPbskyhTApuxsMWRCyjuNphpYl6U="
       },
       "hashes": {
-        "vendorHash": "sha256-6kV+AUDffxwFeFB21k4q/THCysuGWQWnT0BYrMh7R0M="
+        "vendorHash": "sha256-FZ7S67zkOzScKkJloE8Rq66wtgmzhsdH89l8wPf8bY4="
       }
     },
     "metacubexd": {
