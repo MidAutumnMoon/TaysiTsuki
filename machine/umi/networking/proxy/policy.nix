@@ -160,6 +160,8 @@ in rec {
                 "Backwave US Lax IPv4 Hy2"
                 "Backwave US IPv6 Only"
                 "Backwave US IPv6 Only Hy2"
+                "NNC US"
+                "NNC US Naive"
             ];
         };
 
