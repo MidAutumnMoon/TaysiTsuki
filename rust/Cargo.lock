@@ -382,9 +382,9 @@ dependencies = [
 
 [[package]]
 name = "ino_cli"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c2e9976769c4480e05ce64d442c3dd3aa9d0010bd424f455a2d71d55ff3cf6e3"
+checksum = "3e2579d9ca9de8c12dc67aa5cbb4b378c41bb1241bf9a3a7983b18d3a9469b0d"
 dependencies = [
  "anstream",
  "anstyle",
