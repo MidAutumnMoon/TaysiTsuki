@@ -13,9 +13,9 @@ anyhow.workspace = true
 fs-err.workspace = true
 ino_cli.workspace = true
 ino_iter = "0.2.0"
-itertools = "0.16.0"
+itertools.workspace = true
 niri-ipc.workspace = true
-tap = "1.0.1"
+tap.workspace = true
 
 [lints]
 workspace = true

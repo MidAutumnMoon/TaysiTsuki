@@ -16,7 +16,15 @@ anyhow = "1.0.100"
 eros = { version = "0", default-features = false, features = ["context", "location"] }
 fs-err = "3.3.2"
 ino_cli = "0.6.0"
+ino_tracing = "1.1.0"
+itertools = "0.16.0"
 niri-ipc = "=26.4.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+strum = { version = "0.28.0", features = ["derive"] }
+tap = "1.0.1"
+tempfile = "3.23.0"
+tracing = "0.1.44"
 
 [profile.release]
 strip = "debuginfo"

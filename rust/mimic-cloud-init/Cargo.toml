@@ -7,10 +7,10 @@ rust-version.workspace = true
 [dependencies]
 anyhow.workspace = true
 fs-err.workspace = true
-serde = { version = "1.0.219", features = ["derive"] }
+serde.workspace = true
 serde_yaml_ng = "0.10.0"
-tap = "1.0.1"
-tempfile = "3.21.0"
+tap.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true

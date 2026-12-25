@@ -9,14 +9,14 @@ rust-version.workspace = true
 [dependencies]
 bpaf = { version = "0.9.29", features = ["dull-color", "autocomplete"] }
 fs-err.workspace = true
-ino_tracing = "1.0.0"
-itertools = "0.16.0"
+ino_tracing.workspace = true
+itertools.workspace = true
 rand = "0.10.4"
 rootcause = "0.13.0"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
-tap = "1.0.1"
-tracing = "0.1.44"
+serde.workspace = true
+serde_json.workspace = true
+tap.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 assert_fs = "1.1.4"

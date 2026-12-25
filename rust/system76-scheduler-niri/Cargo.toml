@@ -9,9 +9,9 @@ license.workspace = true
 [dependencies]
 dbus = { version = "0.9", features = ["vendored"] }
 eros.workspace = true
-ino_tracing = "1.0.0"
+ino_tracing.workspace = true
 niri-ipc.workspace = true
-tracing = "0.1"
+tracing.workspace = true
 
 [lints]
 workspace = true
