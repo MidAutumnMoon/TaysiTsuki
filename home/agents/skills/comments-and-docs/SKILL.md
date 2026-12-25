@@ -1,14 +1,17 @@
 ---
 name: comments-and-docs
-description: "Review and balance comments and docs. Use when cleaning up noisy prose or checking that key invariants and design choices aren't lost."
+description: "Trim noisy comments and distill surviving ones to facts the code cannot show."
 ---
 
-Let's check the comments and docs here. Agents tend to swing between two bad extremes: narrating every obvious line, or leaving the code completely mute.
+Lean toward cutting. Quiet code is healthy; never pad a clean file or invent warnings just to have comments.
 
-Code carries *what happens* and everything the compiler can check. Prose is for knowledge that disappears once compiled: cross-file invariants, ordering or resource assumptions, non-obvious math or layout, and why a tempting simpler design fails.
+Delete anything a reader already gets from the code, signature, attributes, or language rules, including `///` blocks that replay a function's body. If a comment only patches over a weak name, loose type, or missing assertion, point that out.
 
-Judge every spot from a cold reader's eyes: a maintainer returning months later to edit internals, or an external caller seeing only a public signature. Cut anything the code in front of them already shows, and flag comments that a sharper name, type, or assertion would make obsolete. Where a real trap or design choice was left silent, write it down plainly at that spot, or in `docs/` when it spans the architecture.
+Keep only facts that live outside the local code: cross-file contracts, external quirks, non-obvious math or layout, caller obligations on public APIs, and design trade-offs in `docs/`. State the missing fact on its own:
 
-This is what "balance" means. Avoid being too close to either of the two extremes mentioned before.
+```rust
+// Mouthful: Buffers one page and commits it to its slot when the reader flushes after CRC passes.
+// Focused:  Reader flushes once per member, after CRC passes.
+```
 
-Touch comments and docs only, and flag any place where prose and code disagree. Default scope is the current changeset unless stated otherwise.
+Touch comments and docs only, and flag any spot where prose contradicts code. Default scope is the current changeset.
