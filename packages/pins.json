@@ -23,16 +23,16 @@
       }
     },
     "cryslen": {
-      "version": "0-unstable-2026-12-23",
+      "version": "0-unstable-2026-12-25",
       "src": {
         "fetcher": "github",
         "owner": "MidAutumnMoon",
         "repo": "cryslen",
-        "rev": "c6f0e032d0a4dc21a1d71b4d455b58ab125e0043",
-        "hash": "sha256-Cmyw/kEVsKfDR5nWBPBgganXizH/lgUDW0cZGGpnqrA="
+        "rev": "d579fbf52d5cf3072e082238f67173f7e8d35ea3",
+        "hash": "sha256-rCNlLA5lRaRQT3r9NQ6hX06SrrCUvpCk8ECX8pJcAoA="
       },
       "hashes": {
-        "cargoHash": "sha256-NSPVH7HBbuRoE3JvxwcJ9Qdkg0bdAb+B7TRFyJliJps="
+        "cargoHash": "sha256-LQC75pEqwhs/TQ75SASJetabmKMN6Zwwf3O9ZyWsztY="
       }
     },
     "dnscrypt": {
@@ -67,16 +67,16 @@
       }
     },
     "inori": {
-      "version": "0-unstable-2026-12-23",
+      "version": "0-unstable-2026-12-24",
       "src": {
         "fetcher": "github",
         "owner": "MidAutumnMoon",
         "repo": "InOri",
-        "rev": "dcee4315f2a8e29d761219a23704fd642ceaec84",
-        "hash": "sha256-TXbxfCzB69xGK0LzBdaO95kRUu42GwbaorUag2ugVms="
+        "rev": "c0c02fa1cb39116785d3a947c417f808ebdd745f",
+        "hash": "sha256-asXUERCNFKoMTOT/hBrUV1QaznZv8+5w6JDFCtMTAE4="
       },
       "hashes": {
-        "cargoHash": "sha256-dI9bZHyhQ+iErT7/lQRHY2HWsIB3gYVl202l7Qh+E0s="
+        "cargoHash": "sha256-NgVEulYARTEjdm0HTkLMrFj/tn2HCHq/l9CpShAFLOc="
       }
     },
     "kache": {
@@ -88,16 +88,16 @@
       }
     },
     "magpie": {
-      "version": "0.1.7445",
+      "version": "0.1.7640",
       "src": {
         "fetcher": "github",
         "owner": "yetone",
         "repo": "magpie",
-        "tag": "v0.1.7445",
-        "hash": "sha256-Z141Jof7GDztSUj7q/4S8K9dh109zUtEsdYohajsxv0="
+        "tag": "v0.1.7640",
+        "hash": "sha256-ptgoICtf4ZHAxb2Mr1TrOFiiyAy+d7GcOUMqHgNS8uk="
       },
       "hashes": {
-        "vendorHash": "sha256-6kV+AUDffxwFeFB21k4q/THCysuGWQWnT0BYrMh7R0M="
+        "vendorHash": "sha256-FZ7S67zkOzScKkJloE8Rq66wtgmzhsdH89l8wPf8bY4="
       }
     },
     "metacubexd": {
