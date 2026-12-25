@@ -69,7 +69,7 @@ runs:
           echo "extra-substituters = https://nuirrce.cachix.org/"
           echo "extra-trusted-public-keys = nuirrce.cachix.org-1:KQWa6ZfDkMPXeDiUpmyDhNw4CmgybPyeVklmi/1Rtqk="
           if [[ "${{ inputs.upstream_caches }}" == "true" ]]; then
-            echo "extra-substituters = https://cache.numtide.com"
+            echo "extra-substituters = https://cache.numtide.com?priority=41"
             echo "extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
           fi
         } >> "$conf"

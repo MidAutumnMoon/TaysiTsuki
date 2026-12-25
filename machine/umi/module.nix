@@ -38,7 +38,7 @@
     ];
 
     nix.settings.substituters = lib.mkAfter [
-        "https://cache.numtide.com"
+        "https://cache.numtide.com?priority=41"
     ];
 
     nix.settings.trusted-public-keys = lib.mkAfter [
