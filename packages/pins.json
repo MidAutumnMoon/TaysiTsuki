@@ -28,11 +28,11 @@
         "fetcher": "github",
         "owner": "MidAutumnMoon",
         "repo": "cryslen",
-        "rev": "d579fbf52d5cf3072e082238f67173f7e8d35ea3",
-        "hash": "sha256-rCNlLA5lRaRQT3r9NQ6hX06SrrCUvpCk8ECX8pJcAoA="
+        "rev": "8fe43df153f0ec90eb0b2ddb9482b50141e6645d",
+        "hash": "sha256-W1/a18HpteyFMknGMCWvpmkc3xwMzUV1Pj6I0iDRkQM="
       },
       "hashes": {
-        "cargoHash": "sha256-LQC75pEqwhs/TQ75SASJetabmKMN6Zwwf3O9ZyWsztY="
+        "cargoHash": "sha256-AX7XQqsnQ1BNeNWNfSSs4R+Edz+F30wbmZ+SCHbBeeE="
       }
     },
     "dnscrypt": {
@@ -67,16 +67,16 @@
       }
     },
     "inori": {
-      "version": "0-unstable-2026-12-24",
+      "version": "0-unstable-2026-12-25",
       "src": {
         "fetcher": "github",
         "owner": "MidAutumnMoon",
         "repo": "InOri",
-        "rev": "c0c02fa1cb39116785d3a947c417f808ebdd745f",
-        "hash": "sha256-asXUERCNFKoMTOT/hBrUV1QaznZv8+5w6JDFCtMTAE4="
+        "rev": "0cffbbf432d6e4a9d64c3539c8c1721277603076",
+        "hash": "sha256-F5XTFRuKCJE853Jj/gDiCy2LsbywLFoQGIhiW9GRAVM="
       },
       "hashes": {
-        "cargoHash": "sha256-NgVEulYARTEjdm0HTkLMrFj/tn2HCHq/l9CpShAFLOc="
+        "cargoHash": "sha256-yM4n3FxiPAZK9YIXUI7MWiXmvcjtzeM/1xBOhPFSikM="
       }
     },
     "kache": {
@@ -88,13 +88,13 @@
       }
     },
     "magpie": {
-      "version": "0.1.7640",
+      "version": "0.1.7676",
       "src": {
         "fetcher": "github",
         "owner": "yetone",
         "repo": "magpie",
-        "tag": "v0.1.7640",
-        "hash": "sha256-ptgoICtf4ZHAxb2Mr1TrOFiiyAy+d7GcOUMqHgNS8uk="
+        "tag": "v0.1.7676",
+        "hash": "sha256-gq6PE1Pwu5IM27GYRA7j4QIs6IhkcksdZynkudSFd94="
       },
       "hashes": {
         "vendorHash": "sha256-FZ7S67zkOzScKkJloE8Rq66wtgmzhsdH89l8wPf8bY4="
