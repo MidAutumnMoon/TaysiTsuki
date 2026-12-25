@@ -1,6 +1,6 @@
 ---
 name: lgtm
-description: "Looks great to me, go ahead."
+description: "Looks good to me, go ahead."
 disable-model-invocation: true
 ---
 
