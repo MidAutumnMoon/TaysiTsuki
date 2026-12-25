@@ -36,9 +36,7 @@ If a host-wide search really seems necessary, ask user first.
 
 ## Cache command output
 
-MUST NOT pipe costly command's output through `head` and `tail` and discard the rest; tools will properly handle large output natively. MUST NOT pipe test command output.
-
-If you want to be efficient and grep the output, cache the output then grep the file. MUST NOT pipe the output to grep directly.
+If you want to be efficient and grep the output, cache the output then grep the file. MUST NOT pipe the output to grep directly lossly. Especially, you MUST NOT discard test results. Avoid missing key error messages and having to rerun costly tests.
 
 ## Host system
 
