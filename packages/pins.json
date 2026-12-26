@@ -23,16 +23,16 @@
       }
     },
     "cryslen": {
-      "version": "0-unstable-2026-12-25",
+      "version": "0-unstable-2026-12-26",
       "src": {
         "fetcher": "github",
         "owner": "MidAutumnMoon",
         "repo": "cryslen",
-        "rev": "8fe43df153f0ec90eb0b2ddb9482b50141e6645d",
-        "hash": "sha256-W1/a18HpteyFMknGMCWvpmkc3xwMzUV1Pj6I0iDRkQM="
+        "rev": "a17695e751abf178cae716415ad9d48166032258",
+        "hash": "sha256-U+bBFg1xovZlkkgVubR+ZhhzqYr+Qni+7ALPvQEUSLU="
       },
       "hashes": {
-        "cargoHash": "sha256-AX7XQqsnQ1BNeNWNfSSs4R+Edz+F30wbmZ+SCHbBeeE="
+        "cargoHash": "sha256-tBRQrxQpORwHX0PQQUo+nXgLvnBGR3NC18cbyKGLBRQ="
       }
     },
     "dnscrypt": {
@@ -88,13 +88,13 @@
       }
     },
     "magpie": {
-      "version": "0.1.7676",
+      "version": "0.1.7706",
       "src": {
         "fetcher": "github",
         "owner": "yetone",
         "repo": "magpie",
-        "tag": "v0.1.7676",
-        "hash": "sha256-gq6PE1Pwu5IM27GYRA7j4QIs6IhkcksdZynkudSFd94="
+        "tag": "v0.1.7706",
+        "hash": "sha256-9tqDaUH6VAfxF3eBgD+l7HOh4DXdkG7zamP3/j1cciU="
       },
       "hashes": {
         "vendorHash": "sha256-FZ7S67zkOzScKkJloE8Rq66wtgmzhsdH89l8wPf8bY4="
