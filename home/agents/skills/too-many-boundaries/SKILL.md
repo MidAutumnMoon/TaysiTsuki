@@ -1,12 +1,12 @@
 ---
 name: too-many-boundaries
-description: "Unnecessary types, wrappers, or module splits bred by coping with existing structure. Dissolve current fences to the raw data flow and audit which boundaries earn their keep."
+description: "Too many types, wrappers, or module splits getting in the way of data flow. Audit which boundaries earn their keep and which ones can go."
 ---
 
-When code grows commit by commit, new changes tend to *cope* with whatever files, types, and plumbing already sit there. Up close, every piece of glue looks reasonable: a struct is "needed" to ferry data across a `mod` fence, and a wrapper stack is "needed" so a helper worker or test setup behaves. Auditing pieces one by one inside those walls will acquit almost all of them.
+As code grows commit by commit, new changes tend to *cope* with existing files, types, and plumbing. Up close, every piece of glue looks needed. One struct carries data across a module boundary. Another wrapper stack keeps a worker thread or test setup happy. If you check them one by one inside the current layout, almost all of them pass.
 
-So don't judge the boundaries from inside them. Mentally dissolve today's file splits, wrapper types, and internal plumbing, and trace what concretely has to happen to the data from input to observable outcome.
+So don't judge current boundaries from the inside. Set aside today's file layout, wrapper types, and internal plumbing. Trace what actually has to happen to the data from input to observable outcome.
 
-From that naked flow, draw only the seams the problem itself asks for: real invariants, tied lifetimes, and distinct layers with clean one-way flow, without collapsing unrelated jobs into a god file. Where a simpler internal mechanism or test setup reaches the same observable outcome, cut from the root instead of keeping its wrapper stack alive.
+From that raw flow, draw only the boundaries the problem really needs. Good boundaries enforce invariants, tie lifetimes together, or separate distinct layers with one-way dependencies. Avoid dumping unrelated jobs into one god file. If a simpler internal mechanism or test setup gives the same observable outcome, fix the root and drop its wrappers.
 
-Now hold today's modules and types up against that shape: what genuinely earns its keep, what only exists to cross arbitrary fences or babysit plumbing, and how should the seams move? Audit only, starting from the current changeset and neighboring modules unless I point elsewhere.
+Now compare today's modules and types against that clean shape. Show me what earns its keep, what only copes with awkward splits or heavy plumbing, and how the boundaries should move. Audit only. Start from the current changeset and neighboring modules unless I point elsewhere.

@@ -3,12 +3,12 @@ name: all-roads-lead-to-rome
 description: "If we implement the request as-is, the result will be ugly. Step back and rethink."
 ---
 
-Hmm, let's pause and step back before writing code. Under current constraints, implementing my request or the current plan as-is will result in messy and ugly codes. I hate that.
+My request or current plan mixes *what I want* with *one way to build it*. When that approach fights the codebase, building it as-is turns out ugly and bolted-on.
 
-Challenge my request. What I care about is the *outcome*, or roughly its *observable equivalent*. As the saying goes, "All roads lead to Rome": other combinations of simple pieces may reach that same outcome cleanly.
+Step back and separate the two. I care about the *observable outcome*. My exact wording, existing policies, and edge cases can all loosen if that unlocks a much simpler design.
 
-For example, say I want a popup for typing numbers. Combining a text input widget with a popup widget might tangle up focus and event handling into a behemoth implementation. So step back here. The core outcome is simply "see what numbers are typed." Handling typing events separately and using the popup purely as a text display still *looks* and *works* like an input popup at a fraction of the complexity.
+Reach that outcome with simple pieces that already fit the codebase. Say I want a popup for typing numbers. Nesting a text input inside a popup tangles focus and events. Catching keys directly and drawing a plain text popup gives the same experience with far less code.
 
-> This example is an illustration of the mindset, never copy its solution.
+Unifying code paths isn't always simpler, either. Two separate, direct paths are cleaner than one shared path full of flags and special cases.
 
-Current policies, edge behaviors, and the exact request can be loosened if that lets the feature fit the codebase cleanly. Always beware the trade-offs, keep it simple, and propose the cleaner alternative.
+Don't write code yet. Show me where the current plan fights the codebase, and propose the simpler alternative with its trade-offs.
