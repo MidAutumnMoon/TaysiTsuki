@@ -7,4 +7,4 @@ Hmm, the landed implementation might have added too many useless tests. Review t
 
 The scope defaults to new and touched tests in current changeset.
 
-For Rust, Lean and other modern languages, take advantage of language features and the compilers. Eliminate useless tests from the fundamental layers.
+For Rust, Lean and other modern languages, take advantage of language features, standard libraries/batteries and the compilers. Eliminate useless tests from the fundamental layers.
