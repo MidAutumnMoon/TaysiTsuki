@@ -23,16 +23,16 @@
       }
     },
     "cryslen": {
-      "version": "0-unstable-2026-12-26",
+      "version": "0-unstable-2026-12-27",
       "src": {
         "fetcher": "github",
         "owner": "MidAutumnMoon",
         "repo": "cryslen",
-        "rev": "a17695e751abf178cae716415ad9d48166032258",
-        "hash": "sha256-U+bBFg1xovZlkkgVubR+ZhhzqYr+Qni+7ALPvQEUSLU="
+        "rev": "9378c5209682062cf947935c7f244883cb27b479",
+        "hash": "sha256-mlItM1AoIe908VwxOoYRCyN96J4Vr5lDDwamSpjJz8A="
       },
       "hashes": {
-        "cargoHash": "sha256-tBRQrxQpORwHX0PQQUo+nXgLvnBGR3NC18cbyKGLBRQ="
+        "cargoHash": "sha256-uWNFV0H5P7aw91r34iHs2i0zLzW14dxTPzu4uAP7HDI="
       }
     },
     "dnscrypt": {
@@ -46,11 +46,11 @@
       }
     },
     "folia-major": {
-      "version": "0.8.4",
+      "version": "0.8.6",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/chthollyphile/folia-major/releases/download/v0.8.4/folia-major-0.8.4-linux-x64.tar.gz",
-        "hash": "sha256-lhB4oG0lYAEoD2a+ZbnZ9O9fM5rX8wwRxrGfcdxtuoY="
+        "url": "https://github.com/chthollyphile/folia-major/releases/download/v0.8.6/folia-major-0.8.6-linux-x64.tar.gz",
+        "hash": "sha256-2PkvLS4kTNHVMeCdj+/T9wQoaihLt90fyiyVWeAVRDY="
       }
     },
     "hysteria": {
@@ -67,13 +67,13 @@
       }
     },
     "inori": {
-      "version": "0-unstable-2026-12-25",
+      "version": "0-unstable-2026-12-26",
       "src": {
         "fetcher": "github",
         "owner": "MidAutumnMoon",
         "repo": "InOri",
-        "rev": "0cffbbf432d6e4a9d64c3539c8c1721277603076",
-        "hash": "sha256-F5XTFRuKCJE853Jj/gDiCy2LsbywLFoQGIhiW9GRAVM="
+        "rev": "ffe3b136510dd353a75117028faebc6bb3b4e9e4",
+        "hash": "sha256-SuuKGAI0z0fyS7X26z3ppoY4Q8rIWT3c+MUKPuwMc50="
       },
       "hashes": {
         "cargoHash": "sha256-yM4n3FxiPAZK9YIXUI7MWiXmvcjtzeM/1xBOhPFSikM="
@@ -88,16 +88,16 @@
       }
     },
     "magpie": {
-      "version": "0.1.7706",
+      "version": "0.1.7801",
       "src": {
         "fetcher": "github",
         "owner": "yetone",
         "repo": "magpie",
-        "tag": "v0.1.7706",
-        "hash": "sha256-9tqDaUH6VAfxF3eBgD+l7HOh4DXdkG7zamP3/j1cciU="
+        "tag": "v0.1.7801",
+        "hash": "sha256-Q00rL4BNM1BTwWqev7UHfaf2/4+ACQjr7WSBoAEy/7E="
       },
       "hashes": {
-        "vendorHash": "sha256-FZ7S67zkOzScKkJloE8Rq66wtgmzhsdH89l8wPf8bY4="
+        "vendorHash": "sha256-9nMvzt+liiFQgxFghrR4bMkYN5QGmD7DocZpRREA/TA="
       }
     },
     "metacubexd": {
