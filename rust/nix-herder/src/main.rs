@@ -5,7 +5,6 @@ use std::process::ExitCode;
 
 use anyhow::Context as _;
 use anyhow::Result;
-use ino_cli as cli;
 use ino_cli::Command;
 use tracing::debug;
 
@@ -48,53 +47,57 @@ fn cli() -> Command<App> {
             "Check whether tracked packages are up to date.\n\n\
              Exits 3 when any package is stale.",
         )
-        .parser(cli::fields!(App::Check {
-            targets: cli::positional::<String>("TARGETS")
+        .parser(ino_cli::fields!(App::Check {
+            targets: ino_cli::positional::<String>("TARGETS")
                 .many()
                 .help("Optional subset of package names to check."),
         }));
 
     let update = Command::new("update")
         .about("Update tracked packages atomically (all-or-nothing).")
-        .parser(cli::fields!(App::Update {
-            force: cli::flag("force").help(
+        .parser(ino_cli::fields!(App::Update {
+            force: ino_cli::flag("force").help(
                 "Recompute pins even when upstream version is unchanged."
             ),
-            targets: cli::positional::<String>("TARGETS")
+            targets: ino_cli::positional::<String>("TARGETS")
                 .many()
                 .help("Optional subset of package names to update."),
         }));
 
-    let ci = Command::new("ci")
-        .about("CI planning utilities.")
-        .parser(cli::subcommands([Command::new("plan")
-        .about(
-            "Probe caches and emit LPT-packed CI build batches as JSON.",
-        )
-        .parser(cli::fields!(App::CiPlan {
-            system: cli::option::<String>("system", "SYSTEM")
-                .default(DEFAULT_SYSTEM.to_owned())
-                .help("Target Nix system triple."),
-            max_batches: cli::option::<usize>("max-batches", "COUNT")
+    let ci = Command::new("ci").about("CI planning utilities.").parser(
+        ino_cli::subcommands([Command::new("plan")
+            .about(
+                "Probe caches and emit LPT-packed CI build batches as \
+                 JSON.",
+            )
+            .parser(ino_cli::fields!(App::CiPlan {
+                system: ino_cli::option::<String>("system", "SYSTEM")
+                    .default(DEFAULT_SYSTEM.to_owned())
+                    .help("Target Nix system triple."),
+                max_batches: ino_cli::option::<usize>(
+                    "max-batches",
+                    "COUNT",
+                )
                 .default(DEFAULT_MAX_BATCHES)
                 .help("Maximum parallel CI batch jobs."),
-            overhead_seconds: cli::option::<u64>(
-                "overhead-seconds",
-                "SECONDS",
-            )
-            .default(DEFAULT_OVERHEAD_SECONDS)
-            .help("Estimated per-runner setup overhead in seconds."),
-            min_batch_seconds: cli::option::<u64>(
-                "min-batch-seconds",
-                "SECONDS",
-            )
-            .default(DEFAULT_MIN_BATCH_SECONDS)
-            .help("Minimum target batch duration in seconds."),
-        }))]));
+                overhead_seconds: ino_cli::option::<u64>(
+                    "overhead-seconds",
+                    "SECONDS",
+                )
+                .default(DEFAULT_OVERHEAD_SECONDS)
+                .help("Estimated per-runner setup overhead in seconds."),
+                min_batch_seconds: ino_cli::option::<u64>(
+                    "min-batch-seconds",
+                    "SECONDS",
+                )
+                .default(DEFAULT_MIN_BATCH_SECONDS)
+                .help("Minimum target batch duration in seconds."),
+            }))]),
+    );
 
     Command::new("nix-herder")
         .about("Maintain `TaysiTsuki` packages and plan CI builds.")
-        .parser(cli::subcommands([check, update, ci]))
+        .parser(ino_cli::subcommands([check, update, ci]))
 }
 
 #[tracing::instrument]

@@ -159,11 +159,12 @@ pub fn commit_date(
     let body = curl::get_github(&url).with_context(|| {
         format!("Failed to fetch commit {commit} for {owner}/{repo}")
     })?;
-    let parsed: Value = serde_json::from_slice(&body).with_context(|| {
-        format!(
-            "Failed to parse commit JSON for {owner}/{repo}@{commit}"
-        )
-    })?;
+    let parsed: Value =
+        serde_json::from_slice(&body).with_context(|| {
+            format!(
+                "Failed to parse commit JSON for {owner}/{repo}@{commit}"
+            )
+        })?;
     let raw_date = parsed
         .pointer("/commit/committer/date")
         .and_then(Value::as_str)

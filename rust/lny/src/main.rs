@@ -4,7 +4,6 @@ mod step;
 
 use std::path::PathBuf;
 
-use ino_cli as cli;
 use rootcause::Result;
 use rootcause::prelude::ResultExt as _;
 use tap::Tap as _;
@@ -25,27 +24,27 @@ struct CliOpts {
     validate: bool,
 }
 
-fn cli() -> cli::Command<CliOpts> {
+fn cli() -> ino_cli::Command<CliOpts> {
     let new_blueprint =
-        cli::option::<PathBuf>(('n', "new-blueprint"), "PATH")
+        ino_cli::option::<PathBuf>(('n', "new-blueprint"), "PATH")
             .help("Blueprint for symlinks to be created")
             .optional();
-    let state = cli::option::<PathBuf>(('s', "state"), "PATH")
+    let state = ino_cli::option::<PathBuf>(('s', "state"), "PATH")
         .help(
             "State file recording the last applied blueprint, \
              superseded on success",
         )
         .optional();
-    let dry_run = cli::flag("dry-run")
+    let dry_run = ino_cli::flag("dry-run")
         .help("Validate and print the plan without applying it");
-    let validate = cli::flag("validate").help(
+    let validate = ino_cli::flag("validate").help(
         "Validate blueprint syntax and path topology without touching \
          the filesystem",
     );
-    cli::Command::new("lny")
+    ino_cli::Command::new("lny")
         .about("Maintaining symlinks")
         .version(env!("CARGO_PKG_VERSION"))
-        .parser(cli::fields!(CliOpts {
+        .parser(ino_cli::fields!(CliOpts {
             new_blueprint: new_blueprint,
             state: state,
             dry_run: dry_run,

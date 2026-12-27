@@ -9,7 +9,6 @@ use anstyle::Style;
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::ensure;
-use ino_cli as cli;
 use ino_iter::InoIter as _;
 use localbinbox::collect_read_dir;
 use localbinbox::escape_par2_name;
@@ -31,26 +30,27 @@ struct CliOpts {
     inputs: Vec<PathBuf>,
 }
 
-fn cli() -> cli::Command<CliOpts> {
-    cli::Command::new("archive")
-        .about("7z wrapper")
-        .parser(cli::fields!(CliOpts {
-            no_par: cli::flag(('N', "no-par")).help(
+fn cli() -> ino_cli::Command<CliOpts> {
+    ino_cli::Command::new("archive").about("7z wrapper").parser(
+        ino_cli::fields!(CliOpts {
+            no_par: ino_cli::flag(('N', "no-par")).help(
                 "Disable generating par2archive for the created archive"
             ),
-            keep_source: cli::flag(('K', "keep-source"))
+            keep_source: ino_cli::flag(('K', "keep-source"))
                 .help("Don't remove source directories after archiving"),
-            quick: cli::flag(('Q', "quick"))
+            quick: ino_cli::flag(('Q', "quick"))
                 .help("Store files without compression (-mx0)"),
-            escape_archive_name: cli::flag(('E', "escape-archive-name"))
-                .help(
-                    "Percent-encode '%', '*' and '?' in archive filenames"
-                ),
-            inputs: cli::positional::<PathBuf>("INPUTS").many().help(
+            escape_archive_name: ino_cli::flag((
+                'E',
+                "escape-archive-name",
+            ))
+            .help("Percent-encode '%', '*' and '?' in archive filenames",),
+            inputs: ino_cli::positional::<PathBuf>("INPUTS").many().help(
                 "Directories to archive. If not supplied, glob current \
                  directory automatically for directories",
             ),
-        }))
+        }),
+    )
 }
 
 /// A validated source directory and its sibling `<name>.7z` output.

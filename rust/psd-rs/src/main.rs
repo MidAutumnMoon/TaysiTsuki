@@ -11,7 +11,6 @@ use std::time::Instant;
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::bail;
-use ino_cli as cli;
 use tracing::debug;
 use tracing::error;
 use tracing::info;
@@ -52,45 +51,45 @@ enum Command {
     Preview,
 }
 
-fn cli() -> cli::Command<Cli> {
-    let config = cli::option::<PathBuf>("config", "CONFIG")
+fn cli() -> ino_cli::Command<Cli> {
+    let config = ino_cli::option::<PathBuf>("config", "CONFIG")
         .help(
             "Path to config.json. Required for sync commands; \
              ignored by `preview`",
         )
         .optional()
         .global();
-    let command = cli::subcommands([
-        cli::Command::new("startup")
+    let command = ino_cli::subcommands([
+        ino_cli::Command::new("startup")
             .about("Mount overlays and symlink profiles")
             .value(Command::Startup),
-        cli::Command::new("resync")
+        ino_cli::Command::new("resync")
             .about("Rsync overlay view -> back-ovfs")
             .value(Command::Resync),
-        cli::Command::new("unsync")
+        ino_cli::Command::new("unsync")
             .about(
                 "Persist the delta and tear down; refuses while the app is \
                  running",
             )
             .value(Command::Unsync),
-        cli::Command::new("shutdown")
+        ino_cli::Command::new("shutdown")
             .about("Wait for terminating apps, then persist and tear down")
             .value(Command::Shutdown),
-        cli::Command::new("recover")
+        ino_cli::Command::new("recover")
             .about("Detect and normalize ungraceful state")
             .value(Command::Recover),
-        cli::Command::new("preview")
+        ino_cli::Command::new("preview")
             .about(
                 "Show what would be / is being managed. Scans all supported \
                  apps; does not require config",
             )
             .value(Command::Preview),
     ]);
-    cli::Command::new("psd")
+    ino_cli::Command::new("psd")
         .version(env!("CARGO_PKG_VERSION"))
         .about("Sync app profiles to tmpfs via overlayfs")
         .completion_command()
-        .parser(cli::fields!(Cli {
+        .parser(ino_cli::fields!(Cli {
             config: config,
             command: command,
         }))
