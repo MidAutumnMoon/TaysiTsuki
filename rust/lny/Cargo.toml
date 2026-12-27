@@ -7,8 +7,8 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-bpaf = { version = "0.9.29", features = ["dull-color", "autocomplete"] }
 fs-err.workspace = true
+ino_cli.workspace = true
 ino_tracing.workspace = true
 itertools.workspace = true
 rand = "0.10.4"

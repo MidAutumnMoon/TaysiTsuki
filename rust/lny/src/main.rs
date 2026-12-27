@@ -4,14 +4,10 @@ mod step;
 
 use std::path::PathBuf;
 
-use bpaf::OptionParser;
-use bpaf::Parser as _;
-use bpaf::construct;
-use bpaf::long;
+use ino_cli as cli;
 use rootcause::Result;
 use rootcause::prelude::ResultExt as _;
 use tap::Tap as _;
-use tracing::debug;
 use tracing::info;
 use tracing::trace;
 use tracing::warn;
@@ -29,42 +25,41 @@ struct CliOpts {
     validate: bool,
 }
 
-#[must_use]
-fn cli() -> OptionParser<CliOpts> {
-    let new_blueprint = long("new-blueprint")
-        .short('n')
-        .argument::<PathBuf>("PATH")
-        .help("Blueprint for symlinks to be created")
-        .optional();
-    let state = long("state")
-        .short('s')
-        .argument::<PathBuf>("PATH")
+fn cli() -> cli::Command<CliOpts> {
+    let new_blueprint =
+        cli::option::<PathBuf>(('n', "new-blueprint"), "PATH")
+            .help("Blueprint for symlinks to be created")
+            .optional();
+    let state = cli::option::<PathBuf>(('s', "state"), "PATH")
         .help(
             "State file recording the last applied blueprint, \
              superseded on success",
         )
         .optional();
-    let dry_run = long("dry-run")
-        .help("Validate and print the plan without applying it")
-        .switch();
-    let validate = long("validate")
-        .help(
-            "Validate blueprint syntax and path topology without touching \
-             the filesystem",
-        )
-        .switch();
-    construct!(CliOpts {
-        new_blueprint,
-        state,
-        dry_run,
-        validate
-    })
-    .to_options()
-    .descr("Maintaining symlinks")
-    .version(env!("CARGO_PKG_VERSION"))
+    let dry_run = cli::flag("dry-run")
+        .help("Validate and print the plan without applying it");
+    let validate = cli::flag("validate").help(
+        "Validate blueprint syntax and path topology without touching \
+         the filesystem",
+    );
+    cli::Command::new("lny")
+        .about("Maintaining symlinks")
+        .version(env!("CARGO_PKG_VERSION"))
+        .parser(cli::fields!(CliOpts {
+            new_blueprint: new_blueprint,
+            state: state,
+            dry_run: dry_run,
+            validate: validate,
+        }))
 }
 
-fn run(cliopts: CliOpts) -> Result<()> {
+fn main() -> Result<()> {
+    let cliopts = cli().parse_or_exit();
+    let _log_guard = ino_tracing::init_tracing_subscriber();
+
+    info!("Stretch hands");
+    trace!(?cliopts);
+
     let CliOpts {
         new_blueprint,
         state,
@@ -126,17 +121,4 @@ fn run(cliopts: CliOpts) -> Result<()> {
     }
 
     Ok(())
-}
-
-fn main() -> Result<()> {
-    let _log_guard = ino_tracing::init_tracing_subscriber();
-
-    info!("Stretch hands");
-
-    let cliopt = {
-        debug!("Parse cliopts");
-        cli().run().tap(|cliopts| trace!(?cliopts))
-    };
-
-    run(cliopt)
 }

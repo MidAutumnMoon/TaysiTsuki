@@ -5,15 +5,15 @@ Manage declarative symlinks from a JSON blueprint and a persisted state file.
 ## Usage
 
 ```
-Usage: lny [-n=PATH] [-s=PATH] [--dry-run] [--validate]
+Usage: lny [OPTIONS]
 
-Available options:
-    -n, --new-blueprint=PATH  Blueprint for symlinks to be created
-    -s, --state=PATH          State file recording the last applied blueprint, superseded on success
-        --dry-run             Validate and print the plan without applying it
-        --validate            Validate blueprint syntax and path topology without touching the filesystem
-    -h, --help                Prints help information
-    -V, --version             Prints version information
+Options:
+    -n, --new-blueprint <PATH>  Blueprint for symlinks to be created
+    -s, --state <PATH>          State file recording the last applied blueprint, superseded on success
+        --dry-run               Validate and print the plan without applying it
+        --validate              Validate blueprint syntax and path topology without touching the filesystem
+    -h, --help                  Print help
+    -V, --version               Print version
 ```
 
 - No `--new-blueprint`: warn `"nothing to do"` and exit 0. A lone `--state` never touches the state file.
