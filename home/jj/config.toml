@@ -36,20 +36,9 @@ adv_push = [
     "util", "exec", "--",
     "sh", "-c",
     '''
-        set -eu
-        op=$(jj op log --no-graph -n 1 -T 'id')
-        # Restore on failures
-        trap 'jj op restore --quiet "$op" >/dev/null 2>&1 || true' EXIT
-        jj bookmark advance "$@"
-        jj git push --dry-run
-        printf "Push? [Y/n] "
-        read -r ans
-        case "$ans" in
-            ""|y|Y) ;;
-            *) exit 1 ;;
-        esac
-        jj git push
-        trap - EXIT
+        op=$(jj op log --no-graph -n 1 -T 'id') &&
+        jj bookmark advance "$@" &&
+        { jj git push || { jj op restore --quiet "$op" >/dev/null 2>&1; false; }; }
     ''',
     "--"
 ]
