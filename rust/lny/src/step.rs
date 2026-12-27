@@ -1,36 +1,32 @@
 use fs_err::os::unix::fs::symlink;
 use fs_err::remove_file;
 use fs_err::rename;
-use std::collections::VecDeque;
 use std::io::ErrorKind;
 use std::path::Path;
 use std::path::PathBuf;
 
+use crate::blueprint::AbsPath;
 use crate::blueprint::Symlink;
 
-use itertools::Itertools as _;
+use anyhow::Context as _;
+use anyhow::Result;
+use anyhow::bail;
 use rand::RngExt as _;
-use rootcause::Report;
-use rootcause::Result;
-use rootcause::bail;
-use rootcause::prelude::ResultExt as _;
-use rootcause::report;
-use tap::Tap as _;
 use tracing::debug;
 use tracing::info;
 use tracing::trace;
 
 #[derive(Debug)]
 pub struct StepQueue {
-    steps: VecDeque<Step>,
+    steps: Vec<Step>,
 }
 
 impl StepQueue {
     #[tracing::instrument(name = "step_queue_new", skip_all)]
     pub fn new(
         new_generation: Vec<Symlink>,
-        old_generation: Vec<Symlink>,
-    ) -> Result<Self> {
+        mut old_generation: Vec<Symlink>,
+    ) -> Self {
         info!("Actualize blueprint");
         debug!("actualize blueprint into steps");
         trace!(
@@ -38,167 +34,98 @@ impl StepQueue {
             old_symlinks = ?old_generation
         );
 
-        let capacity = new_generation.len() + old_generation.len();
-        let (mut new_blueprint_symlinks, mut old_blueprint_symlinks) =
-            [new_generation, old_generation]
-                .map(|symlinks| symlinks.into_iter().map(Some))
-                .map(|iter| {
-                    iter.collect_vec().tap(|symlinks| trace!(?symlinks))
-                })
-                .into();
-        let mut planned_steps = Vec::with_capacity(capacity);
+        let mut steps = Vec::with_capacity(new_generation.len());
 
         // First resolve destinations that exist in both generations.
-        for new_symlink in &mut new_blueprint_symlinks {
-            let Some(new_symlink) = new_symlink.take() else {
-                continue;
-            };
-            let mut found_old_symlink = None;
+        for new_symlink in new_generation {
+            let old_symlink = old_generation
+                .iter()
+                .position(|old_symlink| old_symlink.same_dst(&new_symlink))
+                .map(|index| old_generation.remove(index));
 
-            for old_symlink in &mut old_blueprint_symlinks {
-                if old_symlink
-                    .as_ref()
-                    .is_some_and(|old| old.same_dst(&new_symlink))
-                {
-                    found_old_symlink = old_symlink.take();
-                    break;
-                }
-            }
-
-            let step = match found_old_symlink {
+            let step = match old_symlink {
                 Some(old_symlink)
-                    if old_symlink.same_src(&new_symlink) =>
+                    if !old_symlink.same_src(&new_symlink) =>
                 {
-                    Step::Ensure {
-                        symlink: new_symlink,
+                    Step::Replace {
+                        dst: new_symlink.dst,
+                        new_src: new_symlink.src,
+                        old_src: old_symlink.src,
                     }
                 }
-                Some(old_symlink) => Step::Replace {
-                    new_symlink,
-                    old_symlink,
-                },
-                None => Step::Ensure {
+                Some(_) | None => Step::Ensure {
                     symlink: new_symlink,
                 },
             };
             trace!(?step);
-            planned_steps.push(Some(step));
+            steps.push(step);
         }
 
         // A newly managed ancestor replaces all old managed descendants as
         // one topology transition. Keeping these as independent Create and
         // Remove steps would either reject the existing directory in the
         // feasibility pass or traverse the newly created symlink on retry.
-        for planned_step in &mut planned_steps {
-            let Some(Step::Ensure {
-                symlink: collapse_symlink,
-            }) = planned_step.as_ref()
-            else {
-                continue;
-            };
-            let collapsed_symlinks = old_blueprint_symlinks
-                .iter_mut()
-                .filter_map(|old_symlink| {
-                    if old_symlink.as_ref().is_some_and(|old_symlink| {
-                        collapse_symlink.dst_is_ancestor_of(old_symlink)
-                    }) {
-                        old_symlink.take()
-                    } else {
-                        None
+        let mut steps: Vec<Step> = steps
+            .into_iter()
+            .map(|step| {
+                let Step::Ensure { symlink } = step else {
+                    return step;
+                };
+                let collapsed_symlinks: Vec<Symlink> = old_generation
+                    .extract_if(.., |old_symlink| {
+                        symlink.dst_is_ancestor_of(old_symlink)
+                    })
+                    .collect();
+                if collapsed_symlinks.is_empty() {
+                    Step::Ensure { symlink }
+                } else {
+                    Step::Collapse {
+                        new_symlink: symlink,
+                        old_symlinks: collapsed_symlinks,
                     }
-                })
-                .collect_vec();
-
-            if collapsed_symlinks.is_empty() {
-                continue;
-            }
-            let Some(Step::Ensure {
-                symlink: collapsed_parent,
-            }) = planned_step.take()
-            else {
-                bail!("[BUG] collapse source is not a create step");
-            };
-            *planned_step = Some(Step::Collapse {
-                new_symlink: collapsed_parent,
-                old_symlinks: collapsed_symlinks,
-            });
-        }
+                }
+            })
+            .collect();
 
         // The inverse transition also has to be one step: remove the old
         // ancestor before creating descendants, otherwise creation follows
-        // the old symlink and writes into its source directory.
-        for old_symlink in &mut old_blueprint_symlinks {
-            let Some(old_symlink_ref) = old_symlink.as_ref() else {
-                continue;
-            };
-            let mut first_new_index = None;
+        // the old symlink and writes into its source directory. Remaining
+        // old destinations are unrelated removals.
+        for old_symlink in old_generation {
+            let mut expansion_index = None;
             let mut expanded_symlinks = Vec::new();
+            let mut updated_steps = Vec::with_capacity(steps.len());
 
-            for (index, planned_step) in
-                planned_steps.iter_mut().enumerate()
-            {
-                let should_expand =
-                    planned_step.as_ref().is_some_and(|planned_step| {
-                        let Step::Ensure {
-                            symlink: expanded_symlink,
-                        } = planned_step
-                        else {
-                            return false;
-                        };
-                        old_symlink_ref
-                            .dst_is_ancestor_of(expanded_symlink)
-                    });
-                if !should_expand {
-                    continue;
+            for step in steps {
+                if let Step::Ensure { symlink } = step {
+                    if old_symlink.dst_is_ancestor_of(&symlink) {
+                        expansion_index.get_or_insert(updated_steps.len());
+                        expanded_symlinks.push(symlink);
+                    } else {
+                        updated_steps.push(Step::Ensure { symlink });
+                    }
+                } else {
+                    updated_steps.push(step);
                 }
-
-                let Some(Step::Ensure {
-                    symlink: expanded_symlink,
-                }) = planned_step.take()
-                else {
-                    bail!("[BUG] expansion target is not a create step");
-                };
-                first_new_index.get_or_insert(index);
-                expanded_symlinks.push(expanded_symlink);
             }
 
-            let Some(first_new_index) = first_new_index else {
-                continue;
-            };
-            let Some(old_symlink) = old_symlink.take() else {
-                bail!("[BUG] expansion source was already consumed");
-            };
-            let Some(first_new_step) =
-                planned_steps.get_mut(first_new_index)
-            else {
-                bail!("[BUG] expansion target index is out of bounds");
-            };
-            *first_new_step = Some(Step::Expand {
-                new_symlinks: expanded_symlinks,
-                old_symlink,
-            });
+            if let Some(expansion_index) = expansion_index {
+                updated_steps.insert(
+                    expansion_index,
+                    Step::Expand {
+                        new_symlinks: expanded_symlinks,
+                        old_symlink,
+                    },
+                );
+            } else {
+                let step = Step::Remove { old_symlink };
+                trace!(?step);
+                updated_steps.push(step);
+            }
+            steps = updated_steps;
         }
 
-        // Remaining old destinations are unrelated removals.
-        for old_symlink in &mut old_blueprint_symlinks {
-            let Some(old_symlink) = old_symlink.take() else {
-                continue;
-            };
-            let step = Step::Remove { old_symlink };
-            trace!(?step);
-            planned_steps.push(Some(step));
-        }
-
-        if !new_blueprint_symlinks
-            .iter()
-            .chain(old_blueprint_symlinks.iter())
-            .all(Option::is_none)
-        {
-            bail!("[BUG] symlinks are not completely drained");
-        }
-
-        let steps = planned_steps.into_iter().flatten().collect();
-        Ok(Self { steps })
+        Self { steps }
     }
 
     pub fn check_feasibility(&self) -> Result<()> {
@@ -212,7 +139,6 @@ impl StepQueue {
     /// Zero counts are omitted, so an empty plan is `nothing to do`.
     /// Counts describe the plan, not the outcome. An `Ensure` whose dst
     /// already points at src is counted although executing it is a no-op.
-    #[must_use]
     #[expect(
         clippy::rest_pattern_accessible_field,
         reason = "Only the variant kind is counted"
@@ -251,10 +177,12 @@ impl StepQueue {
     }
 }
 
-impl Iterator for StepQueue {
+impl IntoIterator for StepQueue {
     type Item = Step;
-    fn next(&mut self) -> Option<Self::Item> {
-        self.steps.pop_front()
+    type IntoIter = std::vec::IntoIter<Step>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.steps.into_iter()
     }
 }
 
@@ -269,8 +197,9 @@ pub enum Step {
         old_symlink: Symlink,
     },
     Replace {
-        new_symlink: Symlink,
-        old_symlink: Symlink,
+        dst: AbsPath,
+        new_src: AbsPath,
+        old_src: AbsPath,
     },
     /// Replace managed descendants and their directory tree with one link.
     Collapse {
@@ -309,9 +238,10 @@ impl Step {
                 Self::create_symlink(symlink, dry)?;
             }
             Self::Replace {
-                new_symlink,
-                old_symlink,
-            } => Self::replace_symlink(new_symlink, old_symlink, dry)?,
+                dst,
+                new_src,
+                old_src,
+            } => Self::replace_symlink(dst, new_src, old_src, dry)?,
             Self::Remove { old_symlink } => {
                 Self::remove_symlink(old_symlink, dry)?;
             }
@@ -364,7 +294,8 @@ impl Step {
         }
 
         if let Some(parent) = dst.parent() {
-            Self::create_parent_dirs(parent)?;
+            debug!("attempt to create parent dirs");
+            fs_err::create_dir_all(parent)?;
         }
 
         debug!("ready to create the real symlink");
@@ -376,38 +307,22 @@ impl Step {
     #[tracing::instrument]
     #[inline]
     fn replace_symlink(
-        new_symlink: &Symlink,
-        old_symlink: &Symlink,
+        dst: &Path,
+        new_src: &Path,
+        old_src: &Path,
         dry: bool,
     ) -> Result<()> {
-        let Symlink {
-            src: new_src,
-            dst: new_dst,
-        } = new_symlink;
-        let Symlink {
-            src: old_src,
-            dst: old_dst,
-        } = old_symlink;
-
-        if new_dst != old_dst {
-            bail!("[BUG] new_dst not equals to old_dst");
-        }
-
         // A prior run may have already swapped this link but died
         // before recording it. If dst already points to the new src
         // the replacement is done; the old-src check below would
         // misread it as a foreign link.
-        if matches!(
-            DstFact::check(new_src, new_dst)?,
-            DstFact::SymlinkToSrc
-        ) {
+        if matches!(DstFact::check(new_src, dst)?, DstFact::SymlinkToSrc) {
             debug!(
                 "dst already points to the new src, nothing to replace"
             );
             return Ok(());
         }
 
-        let dst = new_dst;
         let dst_fact = DstFact::check(old_src, dst)?;
 
         if dst_fact.is_collision() {
@@ -431,15 +346,11 @@ impl Step {
 
         debug!("not dry run, replace symlink");
 
-        if new_src == old_src {
-            debug!("srcs are the same, nothing to replace");
-            return Ok(());
-        }
-
         // dst may not exist if the old blueprint was never applied or was
         // removed out of band. In that case replacement behaves like create.
         if let Some(parent) = dst.parent() {
-            Self::create_parent_dirs(parent)?;
+            debug!("attempt to create parent dirs");
+            fs_err::create_dir_all(parent)?;
         }
 
         let tmp_dst = {
@@ -460,18 +371,15 @@ impl Step {
             "failed to link to the temporary target; \
              the existing symlink is intact",
         )?;
-        let rename_ret = rename(&tmp_dst, dst);
-        if let Err(rename_err) = rename_ret {
+        if let Err(rename_error) = rename(&tmp_dst, dst) {
             debug!("error when renaming symlink, remove tmp file");
-            if let Err(cleanup_err) = remove_file(&tmp_dst) {
-                return Err(report!(cleanup_err)
-                    .context(format!(
-                        "filesystem might be cooked; \
-                         original rename error: {rename_err}",
-                    ))
-                    .into());
+            if let Err(cleanup_error) = remove_file(&tmp_dst) {
+                return Err(cleanup_error).context(format!(
+                    "filesystem might be cooked; \
+                     original rename error: {rename_error}",
+                ));
             }
-            return Err(Report::from(rename_err));
+            return Err(rename_error.into());
         }
         Ok(())
     }
@@ -676,14 +584,6 @@ impl Step {
         Ok(true)
     }
 
-    #[inline]
-    #[tracing::instrument]
-    fn create_parent_dirs(path: &Path) -> Result<()> {
-        debug!("attempt to create parent dirs");
-        fs_err::create_dir_all(path)?;
-        Ok(())
-    }
-
     /// Walk up from `dst`'s parent and bail if any existing ancestor
     /// is neither a directory nor a symlink. Catches typo'd paths like
     /// `/etc/hosts/foo` before the real pass commits anything.
@@ -807,6 +707,7 @@ mod test {
 
     use fs_err::os::unix::fs::symlink;
     use fs_err::remove_file;
+    use tap::Tap as _;
 
     fn lexists(path: &Path) -> bool {
         fs_err::symlink_metadata(path).is_ok()
@@ -848,31 +749,22 @@ mod test {
         // no step
         {
             let queue = StepQueue::new(vec![], vec![]);
-            assert!(queue.is_ok_and(|it| it.steps.is_empty()));
+            assert_eq!(queue.steps, [] as [Step; 0]);
         }
         // ensure
         {
             let sym = make_symlink!();
             let queue = StepQueue::new(vec![sym.clone()], vec![]);
-            assert! {
-                queue.is_ok_and( |mut it| {
-                    it.steps.len() == 1
-                    && it.steps.pop_back().unwrap()
-                        == Step::Ensure { symlink: sym }
-                } )
-            };
+            assert_eq!(queue.steps, vec![Step::Ensure { symlink: sym }]);
         }
         // remove
         {
             let sym = make_symlink!();
             let queue = StepQueue::new(vec![], vec![sym.clone()]);
-            assert! {
-                queue.is_ok_and( |mut it| {
-                    it.steps.len() == 1
-                    && it.steps.pop_back().unwrap()
-                        == Step::Remove { old_symlink: sym }
-                } )
-            };
+            assert_eq!(
+                queue.steps,
+                vec![Step::Remove { old_symlink: sym }]
+            );
         }
         // Replace
         {
@@ -883,13 +775,14 @@ mod test {
                 vec![new_symlink.clone()],
                 vec![old_symlink.clone()],
             );
-            assert! {
-                queue.is_ok_and( |mut it| {
-                    it.steps.len() == 1
-                    && it.steps.pop_back().unwrap()
-                        == Step::Replace { new_symlink, old_symlink }
-                } )
-            };
+            assert_eq!(
+                queue.steps,
+                vec![Step::Replace {
+                    dst: new_symlink.dst,
+                    new_src: new_symlink.src,
+                    old_src: old_symlink.src,
+                }]
+            );
         }
         // unchanged declarations are still enforced
         {
@@ -900,13 +793,12 @@ mod test {
                 vec![new_symlink.clone()],
                 vec![old_symlink],
             );
-            assert! {
-                queue.is_ok_and( |mut it| {
-                    it.steps.len() == 1
-                    && it.steps.pop_back().unwrap()
-                        == Step::Ensure { symlink: new_symlink }
-                } )
-            };
+            assert_eq!(
+                queue.steps,
+                vec![Step::Ensure {
+                    symlink: new_symlink
+                }]
+            );
         }
         // Mixed
         {
@@ -931,26 +823,25 @@ mod test {
             ];
 
             let queue = StepQueue::new(new_symlinks, old_symlinks);
-            assert!(queue.is_ok());
-            let queue = queue.unwrap();
-            assert_eq!(queue.steps.len(), 4);
-            assert! {
-                queue.steps.into_iter()
-                    .all( |it|
-                        it == Step::Ensure {
-                            symlink: unc_symlink.clone()
-                        }
-                        || it == Step::Ensure {
-                            symlink: new_symlink.clone()
-                        }
-                        || it == Step::Remove {
-                            old_symlink: del_symlink.clone()
-                        }
-                        || it == Step::Replace {
-                            new_symlink: rep_symlink_new.clone(),
-                            old_symlink: rep_symlink_old.clone()
-                        } )
-            };
+            assert_eq!(
+                queue.steps,
+                vec![
+                    Step::Ensure {
+                        symlink: unc_symlink
+                    },
+                    Step::Ensure {
+                        symlink: new_symlink
+                    },
+                    Step::Replace {
+                        dst: rep_symlink_new.dst,
+                        new_src: rep_symlink_new.src,
+                        old_src: rep_symlink_old.src,
+                    },
+                    Step::Remove {
+                        old_symlink: del_symlink
+                    },
+                ]
+            );
         }
     }
 
@@ -965,8 +856,7 @@ mod test {
         let queue = StepQueue::new(
             vec![first.clone(), second.clone()],
             vec![removed.clone()],
-        )
-        .unwrap();
+        );
 
         let steps: Vec<Step> = queue.into_iter().collect();
         assert_eq!(
@@ -985,7 +875,7 @@ mod test {
     fn plan_summary_format() {
         // empty plan
         {
-            let queue = StepQueue::new(vec![], vec![]).unwrap();
+            let queue = StepQueue::new(vec![], vec![]);
             assert_eq!(queue.plan_summary(), "nothing to do");
         }
         // ensure, replace, remove
@@ -999,8 +889,7 @@ mod test {
                     make_symlink!("/src_old", "/dst_replaced"),
                     make_symlink!("/src_old", "/dst_removed"),
                 ],
-            )
-            .unwrap();
+            );
             assert_eq!(
                 queue.plan_summary(),
                 "ensure 1, replace 1, remove 1"
@@ -1011,15 +900,13 @@ mod test {
             let collapse_queue = StepQueue::new(
                 vec![make_symlink!("/src_anc", "/anc")],
                 vec![make_symlink!("/src_child", "/anc/child")],
-            )
-            .unwrap();
+            );
             assert_eq!(collapse_queue.plan_summary(), "collapse 1");
 
             let expand_queue = StepQueue::new(
                 vec![make_symlink!("/src_child", "/anc/child")],
                 vec![make_symlink!("/src_anc", "/anc")],
-            )
-            .unwrap();
+            );
             assert_eq!(expand_queue.plan_summary(), "expand 1");
         }
     }
@@ -1253,20 +1140,6 @@ mod test {
 
     #[test]
     fn replace_symlink() {
-        // erroneous data
-        {
-            let new_symlink = make_symlink!("/yjay", "/ann");
-            let old_symlink = make_symlink!("/yjay", "/buffoon");
-            let step = Step::Replace {
-                new_symlink,
-                old_symlink,
-            };
-            assert!({
-                let ret = step.execute();
-                ret.is_err()
-                    && ret.err().unwrap().to_string().contains("BUG")
-            });
-        }
         // normal case
         {
             let top = make_tempdir!();
@@ -1286,8 +1159,9 @@ mod test {
                 &dst.to_str().unwrap()
             );
             let step = Step::Replace {
-                new_symlink,
-                old_symlink,
+                dst: new_symlink.dst,
+                new_src: new_symlink.src,
+                old_src: old_symlink.src,
             };
 
             step.execute().unwrap();
@@ -1313,8 +1187,9 @@ mod test {
                 &dst.to_str().unwrap()
             );
             let step = Step::Replace {
-                new_symlink,
-                old_symlink,
+                dst: new_symlink.dst,
+                new_src: new_symlink.src,
+                old_src: old_symlink.src,
             };
 
             let trdsrc = top.child("trd").tap(|it| it.touch().unwrap());
@@ -1350,8 +1225,9 @@ mod test {
                 &dst.to_str().unwrap()
             );
             let step = Step::Replace {
-                new_symlink,
-                old_symlink,
+                dst: new_symlink.dst,
+                new_src: new_symlink.src,
+                old_src: old_symlink.src,
             };
 
             step.execute().unwrap();
@@ -1378,8 +1254,9 @@ mod test {
                 dst.to_str().unwrap()
             );
             let step = Step::Replace {
-                new_symlink,
-                old_symlink,
+                dst: new_symlink.dst,
+                new_src: new_symlink.src,
+                old_src: old_symlink.src,
             };
 
             step.execute().unwrap();
@@ -1413,8 +1290,9 @@ mod test {
             &dst.to_str().unwrap()
         );
         let step = Step::Replace {
-            new_symlink,
-            old_symlink,
+            dst: new_symlink.dst,
+            new_src: new_symlink.src,
+            old_src: old_symlink.src,
         };
 
         step.check_feasibility().unwrap();

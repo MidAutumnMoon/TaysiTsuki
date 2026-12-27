@@ -12,12 +12,11 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::str::FromStr as _;
 
+use anyhow::Context as _;
+use anyhow::Result;
+use anyhow::bail;
+use anyhow::ensure;
 use rand::RngExt as _;
-use rootcause::Result;
-use rootcause::bail;
-use rootcause::prelude::ResultExt as _;
-use rootcause::report;
-use tap::Tap as _;
 use tracing::debug;
 use tracing::trace;
 
@@ -30,12 +29,11 @@ use crate::blueprint::Symlink;
 pub fn load_old(path: &Path) -> Result<Vec<Symlink>> {
     match fs_err::symlink_metadata(path) {
         Ok(metadata) => {
-            if !metadata.is_file() {
-                bail!(
-                    r#"State path "{}" is not a regular file"#,
-                    path.display()
-                );
-            }
+            ensure!(
+                metadata.is_file(),
+                r#"State path "{}" is not a regular file"#,
+                path.display()
+            );
         }
         Err(err) if err.kind() == ErrorKind::NotFound => {
             debug!("state file absent, first run");
@@ -46,14 +44,12 @@ pub fn load_old(path: &Path) -> Result<Vec<Symlink>> {
 
     let raw = fs_err::read_to_string(path)?;
 
-    let blueprint = Blueprint::from_str(&raw)
-        .context_with(|| {
-            format!(
-                r#"The state file "{}" is not a valid blueprint"#,
-                path.display()
-            )
-        })?
-        .tap(|blueprint| trace!(?blueprint));
+    let blueprint = Blueprint::from_str(&raw).with_context(|| {
+        format!(
+            r#"The state file "{}" is not a valid blueprint"#,
+            path.display()
+        )
+    })?;
 
     Ok(blueprint.into_symlinks())
 }
@@ -84,11 +80,12 @@ impl PendingState {
             );
         };
         // 0o700 matches StateDirectoryMode in the systemd service unit.
+        const STATE_DIR_MODE: u32 = 0o700;
         DirBuilder::new()
-            .mode(0o700)
+            .mode(STATE_DIR_MODE)
             .recursive(true)
             .create(parent)
-            .context_with(|| {
+            .with_context(|| {
                 format!(
                     r#"Failed to create the state directory "{}""#,
                     parent.display()
@@ -110,16 +107,18 @@ impl PendingState {
             tmp_path
         };
 
-        if let Err(err) = Self::install(&tmp_path, &path, &content) {
+        if let Err(install_error) =
+            Self::install(&tmp_path, &path, &content)
+        {
             debug!("state installation failed, remove the temporary file");
-            if let Err(cleanup_err) = fs_err::remove_file(&tmp_path)
-                && cleanup_err.kind() != ErrorKind::NotFound
+            if let Err(cleanup_error) = fs_err::remove_file(&tmp_path)
+                && cleanup_error.kind() != ErrorKind::NotFound
             {
-                return Err(report!(cleanup_err)
-                    .context("filesystem might be cooked")
-                    .into());
+                return Err(cleanup_error).context(format!(
+                    "filesystem might be cooked; original error: {install_error:#}"
+                ));
             }
-            return Err(err);
+            return Err(install_error);
         }
 
         Ok(())

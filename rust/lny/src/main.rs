@@ -4,9 +4,8 @@ mod step;
 
 use std::path::PathBuf;
 
-use rootcause::Result;
-use rootcause::prelude::ResultExt as _;
-use tap::Tap as _;
+use anyhow::Context as _;
+use anyhow::Result;
 use tracing::info;
 use tracing::trace;
 use tracing::warn;
@@ -74,8 +73,7 @@ fn main() -> Result<()> {
     info!("Preparing blueprints");
 
     let new_blueprint = Blueprint::from_file(&new_blueprint)
-        .context("Failed to load the new blueprint")?
-        .tap(|blueprint| trace!(?blueprint));
+        .context("Failed to load the new blueprint")?;
 
     if validate {
         info!("Blueprint valid ({} symlinks)", new_blueprint.len());
@@ -94,8 +92,7 @@ fn main() -> Result<()> {
 
     let new_symlinks = new_blueprint.into_symlinks();
 
-    let step_queue = StepQueue::new(new_symlinks, old_symlinks)
-        .context("Error happened while executing the blueprint")?;
+    let step_queue = StepQueue::new(new_symlinks, old_symlinks);
 
     info!("Check feasibility");
 

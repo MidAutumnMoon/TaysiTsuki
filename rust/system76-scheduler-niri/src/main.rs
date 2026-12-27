@@ -2,8 +2,10 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
+use anyhow::Context as _;
+use anyhow::Result;
+use anyhow::bail;
 use dbus::blocking::Connection as DbusConn;
-use eros::Context as _;
 use niri_ipc::Event as NiriEvent;
 use niri_ipc::Request as NiriRequest;
 use niri_ipc::Response as NiriResponse;
@@ -28,7 +30,7 @@ struct ForegroundWindow {
     title: Option<String>,
 }
 
-fn main() -> eros::Result<()> {
+fn main() -> Result<()> {
     let _log_guard = ino_tracing::init_tracing_subscriber();
 
     //
@@ -45,13 +47,11 @@ fn main() -> eros::Result<()> {
         Ok(NiriResponse::Handled) => {
             info!("Niri successfully handled event stream request");
         }
-        Ok(resp) => {
-            eros::bail!(
-                "Niri didn't handle event stream request: {resp:?}"
-            );
+        Ok(response) => {
+            bail!("Niri didn't handle event stream request: {response:?}");
         }
         Err(message) => {
-            eros::bail!("Niri rejected event stream request: {message}");
+            bail!("Niri rejected event stream request: {message}");
         }
     }
 

@@ -4,14 +4,12 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::str::FromStr;
 
-use itertools::Itertools as _;
-use rootcause::Report;
-use rootcause::Result;
-use rootcause::bail;
-use rootcause::prelude::ResultExt as _;
+use anyhow::Context as _;
+use anyhow::Result;
+use anyhow::bail;
+use anyhow::ensure;
 use serde::Deserialize;
 use serde::Serialize;
-use tap::Tap as _;
 use tracing::debug;
 use tracing::trace;
 
@@ -57,25 +55,23 @@ impl<'de> Deserialize<'de> for AbsPath {
     {
         use serde::de::Error as DeError;
 
-        fn validate(raw: &str) -> Result<PathBuf> {
-            let path = PathBuf::from(raw);
-            if !path.is_absolute() {
-                bail!(r#"Path must be absolute: "{}""#, path.display());
-            }
-            if path
-                .components()
-                .any(|component| matches!(component, Component::ParentDir))
-            {
-                bail!(
-                    r#"Path must not contain ".." components: "{}""#,
-                    path.display(),
-                );
-            }
-            Ok(path)
-        }
-
         let raw = String::deserialize(deserializer)?;
-        let path = validate(&raw).map_err(DeError::custom)?;
+        let path = PathBuf::from(raw);
+        if !path.is_absolute() {
+            return Err(DeError::custom(format!(
+                r#"Path must be absolute: "{}""#,
+                path.display()
+            )));
+        }
+        if path
+            .components()
+            .any(|component| matches!(component, Component::ParentDir))
+        {
+            return Err(DeError::custom(format!(
+                r#"Path must not contain ".." components: "{}""#,
+                path.display()
+            )));
+        }
         trace!(?path);
         Ok(Self(path))
     }
@@ -96,12 +92,14 @@ impl Blueprint {
     #[tracing::instrument]
     pub fn from_file(path: &Path) -> Result<Self> {
         debug!("read the blueprint file");
-        if !path.is_file() {
-            bail!(r#"The given path "{}" is not file"#, path.display());
-        }
+        ensure!(
+            path.is_file(),
+            r#"The given path "{}" is not file"#,
+            path.display()
+        );
         let raw = fs_err::read_to_string(path)?;
-        Ok(Self::from_str(&raw)
-            .context("Failed to parse the blueprint's content")?)
+        Self::from_str(&raw)
+            .context("Failed to parse the blueprint's content")
     }
 
     pub fn len(&self) -> usize {
@@ -114,53 +112,52 @@ impl Blueprint {
 }
 
 impl TryFrom<UnvalidatedBlueprint> for Blueprint {
-    type Error = Report;
+    type Error = anyhow::Error;
 
     #[tracing::instrument(skip_all)]
     fn try_from(raw: UnvalidatedBlueprint) -> Result<Self> {
         debug!("validate the blueprint");
-        if raw.version != CURRENT_BLUEPRINT_VERSION {
-            bail!(
-                r#"Blueprint version mismatch, expect "{}", got "{}""#,
-                CURRENT_BLUEPRINT_VERSION,
-                raw.version
-            );
+        ensure!(
+            raw.version == CURRENT_BLUEPRINT_VERSION,
+            r#"Blueprint version mismatch, expect "{}", got "{}""#,
+            CURRENT_BLUEPRINT_VERSION,
+            raw.version
+        );
+        for (index, left) in raw.symlinks.iter().enumerate() {
+            if let Some(right) = raw
+                .symlinks
+                .iter()
+                .skip(index + 1)
+                .find(|right| left.dst_overlaps(right))
+            {
+                bail!(
+                    r#"Conflicting symlink destinations "{}" and "{}" overlap"#,
+                    left.dst.display(),
+                    right.dst.display()
+                );
+            }
         }
-        if let Some([left, right]) = raw
-            .symlinks
-            .iter()
-            .array_combinations::<2>()
-            .find(|[left, right]| left.dst_overlaps(right))
-        {
-            bail!(
-                r#"Conflicting symlink destinations "{}" and "{}" overlap"#,
-                left.dst.display(),
-                right.dst.display()
-            );
-        }
-        if !raw
-            .symlinks
-            .iter()
-            .all(|symlink| symlink.src != symlink.dst)
-        {
-            bail!(
-                "Some symlinks have identical src and dst, \
-                which would produce a self-referential symlink"
-            );
-        }
+        ensure!(
+            raw.symlinks
+                .iter()
+                .all(|symlink| symlink.src != symlink.dst),
+            "Some symlinks have identical src and dst, \
+             which would produce a self-referential symlink"
+        );
         Ok(Self(raw))
     }
 }
 
 impl FromStr for Blueprint {
-    type Err = Report;
+    type Err = anyhow::Error;
 
     #[tracing::instrument(skip_all)]
-    fn from_str(raw: &str) -> std::result::Result<Self, Self::Err> {
+    fn from_str(raw: &str) -> Result<Self> {
         debug!("try parse the input as json");
-        Ok(serde_json::from_str::<Self>(raw)
-            .context("Blueprint contains invalid JSON")?
-            .tap(|blueprint| trace!(?blueprint)))
+        let blueprint = serde_json::from_str::<Self>(raw)
+            .context("Blueprint contains invalid JSON")?;
+        trace!(?blueprint);
+        Ok(blueprint)
     }
 }
 

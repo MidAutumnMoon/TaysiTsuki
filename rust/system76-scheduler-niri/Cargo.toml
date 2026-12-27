@@ -7,8 +7,8 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+anyhow.workspace = true
 dbus = { version = "0.9", features = ["vendored"] }
-eros.workspace = true
 ino_tracing.workspace = true
 niri-ipc.workspace = true
 tracing.workspace = true

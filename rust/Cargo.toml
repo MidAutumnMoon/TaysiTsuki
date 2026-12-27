@@ -13,7 +13,6 @@ rust-version = "1.101.0"
 anstream = "1.0.1"
 anstyle = "1.0.15"
 anyhow = "1.0.100"
-eros = { version = "0", default-features = false, features = ["context", "location"] }
 fs-err = "3.3.2"
 ino_cli = "0.6.0"
 ino_tracing = "1.1.0"
