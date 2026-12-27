@@ -4,7 +4,6 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use ino_cli::Command;
 use tracing::debug;
 
@@ -101,14 +100,14 @@ fn cli() -> Command<App> {
 }
 
 #[tracing::instrument]
-fn repo_root() -> Result<PathBuf> {
+fn repo_root() -> anyhow::Result<PathBuf> {
     let current_dir = env::current_dir()
         .context("Failed to read current working directory")?;
     debug!(?current_dir, "Locate repository root");
     find_repo_root(&current_dir)
 }
 
-fn find_repo_root(start: &Path) -> Result<PathBuf> {
+fn find_repo_root(start: &Path) -> anyhow::Result<PathBuf> {
     start
         .ancestors()
         .find(|directory| {
@@ -124,7 +123,7 @@ fn find_repo_root(start: &Path) -> Result<PathBuf> {
         })
 }
 
-fn main() -> Result<ExitCode> {
+fn main() -> anyhow::Result<ExitCode> {
     let _log_guard = ino_tracing::init_tracing_subscriber();
 
     let app = match cli().parse_process() {

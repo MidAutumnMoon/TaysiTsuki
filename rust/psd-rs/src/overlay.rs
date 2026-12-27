@@ -8,7 +8,6 @@ use std::time::Duration;
 use std::time::Instant;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use tracing::debug;
 use tracing::warn;
@@ -28,7 +27,7 @@ pub enum MountState {
 }
 
 /// Verify required external binaries are on PATH.
-pub fn check_dependencies() -> Result<()> {
+pub fn check_dependencies() -> anyhow::Result<()> {
     for bin in [
         "rsync",
         "fuse-overlayfs",
@@ -51,7 +50,7 @@ pub fn mount(
     upper: &Path,
     work: &Path,
     mountpoint: &Path,
-) -> Result<()> {
+) -> anyhow::Result<()> {
     let opts = format!(
         "lowerdir={},upperdir={},workdir={}",
         lower.display(),
@@ -150,7 +149,7 @@ fn stop_transient_unit(unit: &str) {
 /// `fusermount3` can report failure after detaching the mount. The
 /// postcondition is authoritative: once detached, teardown must continue
 /// instead of leaving a resolving stale symlink behind.
-pub fn unmount(mountpoint: &Path) -> Result<()> {
+pub fn unmount(mountpoint: &Path) -> anyhow::Result<()> {
     let result =
         exec::run(Command::new("fusermount3").arg("-u").arg(mountpoint))
             .with_context(|| {
@@ -181,7 +180,7 @@ pub fn unmount(mountpoint: &Path) -> Result<()> {
     }
 }
 
-pub fn mount_state(path: &Path) -> Result<MountState> {
+pub fn mount_state(path: &Path) -> anyhow::Result<MountState> {
     match runtime_entry_state(path)? {
         RuntimeEntryState::Missing => {
             debug!(
@@ -261,7 +260,7 @@ enum RuntimeEntryState {
     Disconnected,
 }
 
-fn runtime_entry_state(path: &Path) -> Result<RuntimeEntryState> {
+fn runtime_entry_state(path: &Path) -> anyhow::Result<RuntimeEntryState> {
     match fs_err::symlink_metadata(path) {
         Ok(_) => Ok(RuntimeEntryState::Present),
         Err(error) if error.kind() == ErrorKind::NotFound => {
@@ -274,7 +273,7 @@ fn runtime_entry_state(path: &Path) -> Result<RuntimeEntryState> {
     }
 }
 
-fn probe_connected_mount(path: &Path) -> Result<MountState> {
+fn probe_connected_mount(path: &Path) -> anyhow::Result<MountState> {
     let mut entries = match fs_err::read_dir(path) {
         Ok(entries) => entries,
         Err(error) if error.kind() == ErrorKind::NotConnected => {

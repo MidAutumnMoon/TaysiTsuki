@@ -9,7 +9,6 @@ use std::time::Duration;
 use std::time::Instant;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use tracing::debug;
 use tracing::error;
@@ -112,7 +111,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(options: Cli) -> Result<()> {
+fn run(options: Cli) -> anyhow::Result<()> {
     let state = State::new()?;
     let Cli { config, command } = options;
     let config = config.as_deref();
@@ -136,15 +135,15 @@ fn run(options: Cli) -> Result<()> {
 fn run_sync(
     state: &State,
     config: Option<&std::path::Path>,
-    command: impl FnOnce(&State, &[AppProfile]) -> Result<()>,
-) -> Result<()> {
+    command: impl FnOnce(&State, &[AppProfile]) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
     let _lock = state.acquire_lock()?;
     let profiles = load_profiles(config, state)?;
     validate_profiles(state, &profiles)?;
     command(state, &profiles)
 }
 
-fn load_config(path: Option<&std::path::Path>) -> Result<Config> {
+fn load_config(path: Option<&std::path::Path>) -> anyhow::Result<Config> {
     let resolved = match path {
         Some(path) => path.to_owned(),
         None => Config::default_path()?,
@@ -157,7 +156,7 @@ fn load_config(path: Option<&std::path::Path>) -> Result<Config> {
 fn load_profiles(
     config: Option<&std::path::Path>,
     state: &State,
-) -> Result<Vec<AppProfile>> {
+) -> anyhow::Result<Vec<AppProfile>> {
     let cfg = load_config(config)?;
     let discovered = discover(state, cfg.apps.iter().copied())?;
     // Report broken installs but carry on with what was found.
@@ -179,7 +178,7 @@ struct Discovered {
 fn discover(
     state: &State,
     kinds: impl Iterator<Item = AppKind>,
-) -> Result<Discovered> {
+) -> anyhow::Result<Discovered> {
     let home = std::env::home_dir()
         .context("could not determine home directory")?;
     let mut out = Discovered {
@@ -198,7 +197,7 @@ fn discover(
 fn validate_profiles(
     state: &State,
     profiles: &[AppProfile],
-) -> Result<()> {
+) -> anyhow::Result<()> {
     let mut remaining = profiles;
     while let Some((profile, rest)) = remaining.split_first() {
         if !profile.path.is_absolute() {
@@ -243,7 +242,9 @@ fn validate_profiles(
     Ok(())
 }
 
-fn validate_overlay_option_path(path: &std::path::Path) -> Result<()> {
+fn validate_overlay_option_path(
+    path: &std::path::Path,
+) -> anyhow::Result<()> {
     let value = path.to_str().with_context(|| {
         format!(
             "overlay path is not valid UTF-8 and cannot be encoded safely: {}",
@@ -270,8 +271,8 @@ fn run_per_profile<O>(
     what: &'static str,
     state: &State,
     profiles: &[AppProfile],
-    op: impl Fn(&State, &AppProfile) -> Result<O>,
-) -> Result<Vec<O>> {
+    op: impl Fn(&State, &AppProfile) -> anyhow::Result<O>,
+) -> anyhow::Result<Vec<O>> {
     let mut outcomes = Vec::with_capacity(profiles.len());
     let mut failed = Vec::new();
     for profile in profiles {
@@ -296,7 +297,10 @@ fn run_per_profile<O>(
     }
 }
 
-fn cmd_startup(state: &State, profiles: &[AppProfile]) -> Result<()> {
+fn cmd_startup(
+    state: &State,
+    profiles: &[AppProfile],
+) -> anyhow::Result<()> {
     if profiles.is_empty() {
         bail!("no app profiles found; nothing to manage");
     }
@@ -355,7 +359,10 @@ fn cmd_startup(state: &State, profiles: &[AppProfile]) -> Result<()> {
     Ok(())
 }
 
-fn cmd_resync(state: &State, profiles: &[AppProfile]) -> Result<()> {
+fn cmd_resync(
+    state: &State,
+    profiles: &[AppProfile],
+) -> anyhow::Result<()> {
     let outcomes =
         run_per_profile("resync", state, profiles, |state, profile| {
             reconnect_if_disconnected(state, profile)?;
@@ -376,7 +383,10 @@ fn cmd_resync(state: &State, profiles: &[AppProfile]) -> Result<()> {
     Ok(())
 }
 
-fn cmd_unsync(state: &State, profiles: &[AppProfile]) -> Result<()> {
+fn cmd_unsync(
+    state: &State,
+    profiles: &[AppProfile],
+) -> anyhow::Result<()> {
     run_per_profile("unsync", state, profiles, |state, profile| {
         reconnect_if_disconnected(state, profile)?;
         sync::unsync(state, profile)
@@ -385,7 +395,10 @@ fn cmd_unsync(state: &State, profiles: &[AppProfile]) -> Result<()> {
     Ok(())
 }
 
-fn cmd_shutdown(state: &State, profiles: &[AppProfile]) -> Result<()> {
+fn cmd_shutdown(
+    state: &State,
+    profiles: &[AppProfile],
+) -> anyhow::Result<()> {
     run_per_profile("shutdown", state, profiles, |state, profile| {
         reconnect_if_disconnected(state, profile)?;
         if !sync::overlay_live(&state.paths_for(profile))? {
@@ -398,7 +411,10 @@ fn cmd_shutdown(state: &State, profiles: &[AppProfile]) -> Result<()> {
     Ok(())
 }
 
-fn wait_for_app_exit(state: &State, profile: &AppProfile) -> Result<()> {
+fn wait_for_app_exit(
+    state: &State,
+    profile: &AppProfile,
+) -> anyhow::Result<()> {
     wait_for_app_exit_with(
         profile,
         APP_EXIT_TIMEOUT,
@@ -411,8 +427,8 @@ fn wait_for_app_exit_with(
     profile: &AppProfile,
     timeout: Duration,
     poll_interval: Duration,
-    mut app_running: impl FnMut() -> Result<bool>,
-) -> Result<()> {
+    mut app_running: impl FnMut() -> anyhow::Result<bool>,
+) -> anyhow::Result<()> {
     if !app_running()? {
         return Ok(());
     }
@@ -443,7 +459,7 @@ fn wait_for_app_exit_with(
 fn reconnect_if_disconnected(
     state: &State,
     profile: &AppProfile,
-) -> Result<()> {
+) -> anyhow::Result<()> {
     let paths = state.paths_for(profile);
     if paths.session_state()? == paths::SessionState::DisconnectedMount {
         let outcome = crash::recover(&paths)?;
@@ -458,7 +474,10 @@ fn reconnect_if_disconnected(
     Ok(())
 }
 
-fn cmd_recover(state: &State, profiles: &[AppProfile]) -> Result<()> {
+fn cmd_recover(
+    state: &State,
+    profiles: &[AppProfile],
+) -> anyhow::Result<()> {
     run_per_profile("recover", state, profiles, |state, profile| {
         let paths = state.paths_for(profile);
         let outcome = crash::recover(&paths)?;
@@ -472,7 +491,10 @@ fn cmd_recover(state: &State, profiles: &[AppProfile]) -> Result<()> {
     Ok(())
 }
 
-fn cmd_preview(state: &State, profiles: &[AppProfile]) -> Result<()> {
+fn cmd_preview(
+    state: &State,
+    profiles: &[AppProfile],
+) -> anyhow::Result<()> {
     let mut live = 0;
     let mut states = Vec::with_capacity(profiles.len());
     for profile in profiles {
@@ -544,7 +566,7 @@ fn format_checkpoint_age(
     }
 }
 
-fn dir_size_human(path: &std::path::Path) -> Result<String> {
+fn dir_size_human(path: &std::path::Path) -> anyhow::Result<String> {
     let out = std::process::Command::new("du")
         .args(["-sh", "--"])
         .arg(path)

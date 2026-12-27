@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 use std::str;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::ensure;
 use serde::Deserialize;
 use serde::Serialize;
@@ -29,7 +28,7 @@ pub(super) fn register(registry: &mut Registry) {
     registry.update("firefox-bin", update_package);
 }
 
-fn update_package(update: &Update<'_>) -> Result<Outcome> {
+fn update_package(update: &Update<'_>) -> anyhow::Result<Outcome> {
     let pinned: Release = update.read_json(RELEASE_RELATIVE_PATH)?;
     let (upstream, metadata) = fetch_upstream()?;
     let pinned_version = FirefoxVersion::parse(&pinned.version)?;
@@ -80,7 +79,7 @@ fn update_package(update: &Update<'_>) -> Result<Outcome> {
     )
 }
 
-fn fetch_upstream() -> Result<(Release, ProductDetails)> {
+fn fetch_upstream() -> anyhow::Result<(Release, ProductDetails)> {
     let metadata_bytes = curl::get(RELEASES_METADATA_URL)?;
     let metadata = ProductDetails::parse(&metadata_bytes)?;
     let version = metadata.latest_patched_version()?;
@@ -107,7 +106,7 @@ struct ReleaseEntry {
 }
 
 impl ProductDetails {
-    fn parse(raw: &[u8]) -> Result<Self> {
+    fn parse(raw: &[u8]) -> anyhow::Result<Self> {
         serde_json::from_slice(raw)
             .context("Failed to parse Mozilla Firefox release metadata")
     }
@@ -131,7 +130,7 @@ impl ProductDetails {
         })
     }
 
-    fn latest_patched_version(&self) -> Result<String> {
+    fn latest_patched_version(&self) -> anyhow::Result<String> {
         self.released_versions()
             .filter(|(version, _)| version.is_patched())
             .max_by_key(|(version, _)| *version)
@@ -165,7 +164,10 @@ impl ProductDetails {
     }
 }
 
-fn parse_sha256sums(raw: &str, version: &str) -> Result<Vec<Source>> {
+fn parse_sha256sums(
+    raw: &str,
+    version: &str,
+) -> anyhow::Result<Vec<Source>> {
     let mut entries = ARCHITECTURES.map(|arch| {
         (
             arch,
@@ -222,7 +224,7 @@ fn parse_sha256sums(raw: &str, version: &str) -> Result<Vec<Source>> {
 struct FirefoxVersion([u32; 4]);
 
 impl FirefoxVersion {
-    fn parse(raw: &str) -> Result<Self> {
+    fn parse(raw: &str) -> anyhow::Result<Self> {
         let parts: Vec<&str> = raw.split('.').collect();
         ensure!(
             (2..=4).contains(&parts.len()),

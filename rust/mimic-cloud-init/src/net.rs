@@ -4,7 +4,6 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use anyhow::Context as _;
-use anyhow::Result as AnyResult;
 use anyhow::ensure;
 
 static SYSTEMD_NETWORK_DIR: LazyLock<PathBuf> =
@@ -42,7 +41,7 @@ struct Nameserver {
     addresses: Vec<String>,
 }
 
-pub fn render_network_config(conf_str: &str) -> AnyResult<()> {
+pub fn render_network_config(conf_str: &str) -> anyhow::Result<()> {
     eprintln!("rendering network config");
 
     let config: NetworkConfig = serde_yaml_ng::from_str(conf_str)

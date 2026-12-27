@@ -13,7 +13,6 @@ use std::path::PathBuf;
 use std::str::FromStr as _;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
 use rand::RngExt as _;
@@ -26,7 +25,7 @@ use crate::blueprint::Symlink;
 /// A missing state file indicates a first run; any unreadable or invalid
 /// file is a hard error so damaged state never orphans managed symlinks.
 #[tracing::instrument]
-pub fn load_old(path: &Path) -> Result<Vec<Symlink>> {
+pub fn load_old(path: &Path) -> anyhow::Result<Vec<Symlink>> {
     match fs_err::symlink_metadata(path) {
         Ok(metadata) => {
             ensure!(
@@ -61,7 +60,10 @@ pub struct PendingState {
 
 impl PendingState {
     #[tracing::instrument(skip_all)]
-    pub fn new(path: PathBuf, new_blueprint: &Blueprint) -> Result<Self> {
+    pub fn new(
+        path: PathBuf,
+        new_blueprint: &Blueprint,
+    ) -> anyhow::Result<Self> {
         // Serialize upfront so failures surface before filesystem mutation.
         let content = serde_json::to_string_pretty(new_blueprint)
             .context("Failed to serialize the blueprint for the state")?;
@@ -70,7 +72,7 @@ impl PendingState {
     }
 
     #[tracing::instrument(skip_all)]
-    pub fn write(self) -> Result<()> {
+    pub fn write(self) -> anyhow::Result<()> {
         let Self { path, content } = self;
 
         let Some(parent) = path.parent() else {
@@ -124,7 +126,11 @@ impl PendingState {
         Ok(())
     }
 
-    fn install(tmp_path: &Path, path: &Path, content: &str) -> Result<()> {
+    fn install(
+        tmp_path: &Path,
+        path: &Path,
+        content: &str,
+    ) -> anyhow::Result<()> {
         let mut file = File::create(tmp_path)?;
         file.write_all(content.as_bytes())?;
         file.sync_all()?;

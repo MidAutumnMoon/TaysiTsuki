@@ -6,7 +6,6 @@
 use std::path::Path;
 use std::path::PathBuf;
 
-use anyhow::Result;
 use tracing::debug;
 use tracing::warn;
 
@@ -14,7 +13,10 @@ use crate::apps::AppKind;
 use crate::apps::AppProfile;
 use crate::apps::with_suffix;
 
-pub fn discover(user: &str, home: &Path) -> Result<Vec<AppProfile>> {
+pub fn discover(
+    user: &str,
+    home: &Path,
+) -> anyhow::Result<Vec<AppProfile>> {
     let mut out = Vec::new();
     // XDG first, then legacy.
     for base in [
@@ -52,7 +54,10 @@ pub fn discover(user: &str, home: &Path) -> Result<Vec<AppProfile>> {
 
 /// Minimal INI parser sufficient for profiles.ini.
 /// Returns resolved (absolute) profile paths.
-fn parse_profiles_ini(ini: &Path, base: &Path) -> Result<Vec<PathBuf>> {
+fn parse_profiles_ini(
+    ini: &Path,
+    base: &Path,
+) -> anyhow::Result<Vec<PathBuf>> {
     let content = fs_err::read_to_string(ini)?;
     let mut paths = Vec::new();
     let mut current_is_relative: Option<bool> = None;

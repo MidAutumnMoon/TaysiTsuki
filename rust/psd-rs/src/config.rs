@@ -9,7 +9,6 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use serde::Deserialize;
 
 use crate::apps::AppKind;
@@ -22,7 +21,7 @@ pub struct Config {
 
 impl Config {
     /// Load from a JSON file.
-    pub fn load(path: &Path) -> Result<Self> {
+    pub fn load(path: &Path) -> anyhow::Result<Self> {
         let raw = read_to_string(path)?;
         let mut cfg: Self =
             serde_json::from_str(&raw).with_context(|| {
@@ -42,7 +41,7 @@ impl Config {
     /// Default config path: `$XDG_CONFIG_HOME/psd/config.json` (only
     /// when absolute, per the XDG spec), falling back to
     /// `~/.config/psd/config.json`.
-    pub fn default_path() -> Result<PathBuf> {
+    pub fn default_path() -> anyhow::Result<PathBuf> {
         if let Ok(config_home) = env::var("XDG_CONFIG_HOME")
             && Path::new(&config_home).is_absolute()
         {

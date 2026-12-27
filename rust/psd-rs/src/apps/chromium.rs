@@ -8,7 +8,6 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use tracing::debug;
@@ -18,7 +17,10 @@ use crate::apps::AppKind;
 use crate::apps::AppProfile;
 use crate::apps::with_suffix;
 
-pub fn discover(user: &str, home: &Path) -> Result<Vec<AppProfile>> {
+pub fn discover(
+    user: &str,
+    home: &Path,
+) -> anyhow::Result<Vec<AppProfile>> {
     let base = home.join(".config/chromium");
     let local_state = base.join("local_state");
     if !local_state.is_file() {

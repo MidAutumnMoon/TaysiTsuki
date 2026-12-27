@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
 use serde::Deserialize;
@@ -21,7 +20,7 @@ pub struct AbsPath(PathBuf);
 
 impl AbsPath {
     #[cfg(test)]
-    pub fn from_test_str(input: &str) -> Result<Self> {
+    pub fn from_test_str(input: &str) -> anyhow::Result<Self> {
         use serde::de::IntoDeserializer as _;
         use serde::de::value::Error as DeError;
         use serde::de::value::StrDeserializer;
@@ -90,7 +89,7 @@ struct UnvalidatedBlueprint {
 
 impl Blueprint {
     #[tracing::instrument]
-    pub fn from_file(path: &Path) -> Result<Self> {
+    pub fn from_file(path: &Path) -> anyhow::Result<Self> {
         debug!("read the blueprint file");
         ensure!(
             path.is_file(),
@@ -115,7 +114,7 @@ impl TryFrom<UnvalidatedBlueprint> for Blueprint {
     type Error = anyhow::Error;
 
     #[tracing::instrument(skip_all)]
-    fn try_from(raw: UnvalidatedBlueprint) -> Result<Self> {
+    fn try_from(raw: UnvalidatedBlueprint) -> anyhow::Result<Self> {
         debug!("validate the blueprint");
         ensure!(
             raw.version == CURRENT_BLUEPRINT_VERSION,
@@ -152,7 +151,7 @@ impl FromStr for Blueprint {
     type Err = anyhow::Error;
 
     #[tracing::instrument(skip_all)]
-    fn from_str(raw: &str) -> Result<Self> {
+    fn from_str(raw: &str) -> anyhow::Result<Self> {
         debug!("try parse the input as json");
         let blueprint = serde_json::from_str::<Self>(raw)
             .context("Blueprint contains invalid JSON")?;

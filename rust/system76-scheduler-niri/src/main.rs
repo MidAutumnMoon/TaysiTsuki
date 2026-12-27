@@ -3,7 +3,6 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use dbus::blocking::Connection as DbusConn;
 use niri_ipc::Event as NiriEvent;
@@ -30,7 +29,7 @@ struct ForegroundWindow {
     title: Option<String>,
 }
 
-fn main() -> Result<()> {
+fn main() -> anyhow::Result<()> {
     let _log_guard = ino_tracing::init_tracing_subscriber();
 
     //

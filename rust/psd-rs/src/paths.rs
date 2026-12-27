@@ -16,7 +16,6 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use tracing::debug;
 
@@ -115,7 +114,7 @@ impl ProfilePaths {
     }
 
     /// Classify the complete session state, including the actual mount.
-    pub fn session_state(&self) -> Result<SessionState> {
+    pub fn session_state(&self) -> anyhow::Result<SessionState> {
         let mount_state =
             overlay::mount_state(&self.tmp).with_context(|| {
                 format!(
@@ -142,7 +141,7 @@ impl ProfilePaths {
     pub(crate) fn classify_session(
         &self,
         mount_state: MountState,
-    ) -> Result<SessionState> {
+    ) -> anyhow::Result<SessionState> {
         let metadata = match fs_err::symlink_metadata(&self.dir) {
             Ok(metadata) => Some(metadata),
             Err(error) if error.kind() == ErrorKind::NotFound => None,

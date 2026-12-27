@@ -3,7 +3,6 @@ use std::io::Write as _;
 use std::path::Path;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::anyhow;
 use anyhow::ensure;
 use base64::Engine as _;
@@ -26,7 +25,7 @@ pub struct SriHash([u8; SHA256_DIGEST_BYTES]);
 impl SriHash {
     pub const ZERO: Self = Self([0; SHA256_DIGEST_BYTES]);
 
-    pub fn parse(raw: &str) -> Result<Self> {
+    pub fn parse(raw: &str) -> anyhow::Result<Self> {
         let encoded = raw.strip_prefix(SRI_PREFIX).with_context(|| {
             format!("Expected SRI hash starting with {SRI_PREFIX:?}, got {raw:?}")
         })?;
@@ -43,7 +42,7 @@ impl SriHash {
         Ok(Self(bytes))
     }
 
-    pub fn from_hex(hex: &str) -> Result<Self> {
+    pub fn from_hex(hex: &str) -> anyhow::Result<Self> {
         ensure!(
             hex.len() == SHA256_HEX_LENGTH,
             "Expected {SHA256_HEX_LENGTH} hexadecimal characters, got {}",
@@ -79,7 +78,7 @@ pub struct PinFile {
 }
 
 impl PinFile {
-    pub fn load(path: &Path) -> Result<Self> {
+    pub fn load(path: &Path) -> anyhow::Result<Self> {
         let file: Self = read_json(path)?;
         ensure!(
             file.schema_version == PINS_SCHEMA_VERSION,
@@ -179,7 +178,7 @@ pub enum Source {
     },
 }
 
-pub fn read_json<T>(path: &Path) -> Result<T>
+pub fn read_json<T>(path: &Path) -> anyhow::Result<T>
 where
     T: DeserializeOwned,
 {
@@ -188,7 +187,7 @@ where
         .with_context(|| format!("Failed to parse {}", path.display()))
 }
 
-pub fn to_pretty_json_bytes<T>(value: &T) -> Result<Vec<u8>>
+pub fn to_pretty_json_bytes<T>(value: &T) -> anyhow::Result<Vec<u8>>
 where
     T: Serialize,
 {
@@ -198,7 +197,7 @@ where
     Ok(bytes)
 }
 
-pub fn write_atomic(path: &Path, content: &[u8]) -> Result<bool> {
+pub fn write_atomic(path: &Path, content: &[u8]) -> anyhow::Result<bool> {
     if fs_err::read(path).is_ok_and(|current| current == content) {
         return Ok(false);
     }

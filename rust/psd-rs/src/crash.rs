@@ -12,7 +12,6 @@ use std::path::Path;
 use std::time::SystemTime;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use tracing::info;
 use tracing::warn;
@@ -40,14 +39,14 @@ pub enum RecoverOutcome {
 }
 
 /// Normalize ungraceful state for one profile; healthy profiles are a no-op.
-pub fn recover(paths: &ProfilePaths) -> Result<RecoverOutcome> {
+pub fn recover(paths: &ProfilePaths) -> anyhow::Result<RecoverOutcome> {
     recover_state(paths, paths.session_state()?)
 }
 
 fn recover_state(
     paths: &ProfilePaths,
     state: SessionState,
-) -> Result<RecoverOutcome> {
+) -> anyhow::Result<RecoverOutcome> {
     match state {
         SessionState::Live => return Ok(RecoverOutcome::Live),
         SessionState::OrphanMount => {
@@ -120,7 +119,7 @@ fn recover_state(
     Ok(RecoverOutcome::Recovered)
 }
 
-fn reconnect_disconnected(paths: &ProfilePaths) -> Result<()> {
+fn reconnect_disconnected(paths: &ProfilePaths) -> anyhow::Result<()> {
     let link_missing = managed_link_missing(paths)?;
     for directory in [&paths.backup, &paths.upper, &paths.work] {
         require_plain_directory(directory)?;
@@ -167,7 +166,7 @@ fn reconnect_disconnected(paths: &ProfilePaths) -> Result<()> {
     Ok(())
 }
 
-fn managed_link_missing(paths: &ProfilePaths) -> Result<bool> {
+fn managed_link_missing(paths: &ProfilePaths) -> anyhow::Result<bool> {
     let metadata = match fs_err::symlink_metadata(&paths.dir) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == ErrorKind::NotFound => {
@@ -195,7 +194,7 @@ fn managed_link_missing(paths: &ProfilePaths) -> Result<bool> {
     Ok(false)
 }
 
-fn require_plain_directory(path: &Path) -> Result<()> {
+fn require_plain_directory(path: &Path) -> anyhow::Result<()> {
     let metadata = fs_err::symlink_metadata(path)?;
     if !metadata.is_dir() {
         bail!("{} is not a plain directory", path.display());
@@ -205,7 +204,9 @@ fn require_plain_directory(path: &Path) -> Result<()> {
 
 /// Prefer a checkpoint explicitly committed by the current implementation.
 /// Without a marker, retain the legacy mtime heuristic for migration.
-fn pick_recovery_target(paths: &ProfilePaths) -> Result<Option<&Path>> {
+fn pick_recovery_target(
+    paths: &ProfilePaths,
+) -> anyhow::Result<Option<&Path>> {
     let checkpoint_committed = checkpoint::is_committed(paths)?;
     let frozen_mtime = directory_mtime(&paths.backup, false)?;
     let mirror_mtime =
@@ -228,7 +229,7 @@ fn pick_recovery_target(paths: &ProfilePaths) -> Result<Option<&Path>> {
 fn directory_mtime(
     path: &Path,
     reject_empty: bool,
-) -> Result<Option<SystemTime>> {
+) -> anyhow::Result<Option<SystemTime>> {
     let metadata = match fs_err::symlink_metadata(path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == ErrorKind::NotFound => {
@@ -250,7 +251,9 @@ fn directory_mtime(
         .with_context(|| format!("read mtime for {}", path.display()))
 }
 
-fn ensure_empty_unmounted_mountpoint(paths: &ProfilePaths) -> Result<()> {
+fn ensure_empty_unmounted_mountpoint(
+    paths: &ProfilePaths,
+) -> anyhow::Result<()> {
     let metadata = match fs_err::symlink_metadata(&paths.tmp) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
@@ -274,7 +277,7 @@ fn ensure_empty_unmounted_mountpoint(paths: &ProfilePaths) -> Result<()> {
     Ok(())
 }
 
-fn remove_directory_if_present(path: &Path) -> Result<()> {
+fn remove_directory_if_present(path: &Path) -> anyhow::Result<()> {
     match fs_err::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() => {
             Ok(fs_err::remove_dir_all(path)?)
@@ -287,7 +290,7 @@ fn remove_directory_if_present(path: &Path) -> Result<()> {
     }
 }
 
-fn cleanup_runtime(paths: &ProfilePaths) -> Result<()> {
+fn cleanup_runtime(paths: &ProfilePaths) -> anyhow::Result<()> {
     for path in [&paths.tmp, &paths.upper, &paths.work] {
         remove_directory_if_present(path)?;
     }
@@ -324,7 +327,7 @@ mod tests {
     fn recover_with_mount(
         paths: &ProfilePaths,
         overlay_mounted: bool,
-    ) -> Result<RecoverOutcome> {
+    ) -> anyhow::Result<RecoverOutcome> {
         let mount_state = if overlay_mounted {
             MountState::Mounted
         } else {

@@ -1,5 +1,4 @@
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use niri_ipc::Request;
 use niri_ipc::Response;
@@ -40,7 +39,7 @@ impl Terminal {
     }
 }
 
-fn main() -> Result<()> {
+fn main() -> anyhow::Result<()> {
     let (terminal, focused_cwd) = match focused_terminal()? {
         Some((terminal, focused_cwd)) => (terminal, focused_cwd),
         None => (Terminal::DEFAULT, None),
@@ -60,7 +59,8 @@ fn main() -> Result<()> {
     })
 }
 
-fn focused_terminal() -> Result<Option<(Terminal, Option<PathBuf>)>> {
+fn focused_terminal() -> anyhow::Result<Option<(Terminal, Option<PathBuf>)>>
+{
     let mut socket =
         Socket::connect().context("failed to connect to niri socket")?;
 

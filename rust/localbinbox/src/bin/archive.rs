@@ -7,7 +7,6 @@ use std::process::Command;
 use anstyle::AnsiColor;
 use anstyle::Style;
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::ensure;
 use ino_iter::InoIter as _;
 use localbinbox::collect_read_dir;
@@ -60,7 +59,10 @@ struct Target {
 }
 
 impl Target {
-    fn from_dir(dir: PathBuf, escape_archive_name: bool) -> Result<Self> {
+    fn from_dir(
+        dir: PathBuf,
+        escape_archive_name: bool,
+    ) -> anyhow::Result<Self> {
         let dir_name = dir.file_name().with_context(|| {
             format!("Directory {} has no valid basename", dir.display())
         })?;
@@ -92,7 +94,7 @@ fn archive_path(parent: &Path, dir_name: &OsStr) -> PathBuf {
     parent.join(archive_name)
 }
 
-fn main() -> Result<()> {
+fn main() -> anyhow::Result<()> {
     let CliOpts {
         no_par,
         keep_source,
@@ -140,7 +142,7 @@ fn resolve_targets(
     cwd: &Path,
     inputs: &[PathBuf],
     escape_archive_name: bool,
-) -> Result<Vec<Target>> {
+) -> anyhow::Result<Vec<Target>> {
     let dirs: Vec<PathBuf> = if inputs.is_empty() {
         anstream::eprintln!(
             "{WARN_STYLE}No inputs, glob CWD for directories{WARN_STYLE:#}"
@@ -176,7 +178,10 @@ fn resolve_targets(
         .collect()
 }
 
-fn create_verified_archive(target: &Target, quick: bool) -> Result<()> {
+fn create_verified_archive(
+    target: &Target,
+    quick: bool,
+) -> anyhow::Result<()> {
     let compression_args: &[&str] = if quick {
         // Store/copy mode, no compression.
         &["-mx0"]
@@ -233,7 +238,7 @@ fn create_verified_archive(target: &Target, quick: bool) -> Result<()> {
     )
 }
 
-fn run(cmd: &mut Command, what: &str) -> Result<()> {
+fn run(cmd: &mut Command, what: &str) -> anyhow::Result<()> {
     let status = cmd
         .spawn()
         .with_context(|| format!("Failed to spawn {what}"))?

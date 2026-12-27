@@ -33,7 +33,6 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use tracing::debug;
 use tracing::info;
@@ -57,7 +56,7 @@ pub struct State {
 }
 
 impl State {
-    pub fn new() -> Result<Self> {
+    pub fn new() -> anyhow::Result<Self> {
         let user = env::var("USER")
             .context("USER is not set; refusing to run")?;
         let runtime_dir = PathBuf::from(
@@ -77,7 +76,7 @@ impl State {
     }
 
     /// Serialize every mutating command for this user session.
-    pub fn acquire_lock(&self) -> Result<File> {
+    pub fn acquire_lock(&self) -> anyhow::Result<File> {
         use fs_err::OpenOptions;
 
         fs_err::create_dir_all(&self.volatile_root)?;
@@ -97,7 +96,7 @@ impl State {
 }
 
 /// True if the app's process is running for `user`.
-pub fn app_running(kind: AppKind, user: &str) -> Result<bool> {
+pub fn app_running(kind: AppKind, user: &str) -> anyhow::Result<bool> {
     let mut command = Command::new("pgrep");
     command.arg("-u").arg(user);
     match kind.process_match() {
@@ -123,7 +122,7 @@ pub fn app_running(kind: AppKind, user: &str) -> Result<bool> {
 }
 
 /// True only when the managed symlink and actual overlay mount are live.
-pub fn overlay_live(paths: &ProfilePaths) -> Result<bool> {
+pub fn overlay_live(paths: &ProfilePaths) -> anyhow::Result<bool> {
     match paths.session_state()? {
         SessionState::Live => Ok(true),
         SessionState::PlainDirectory | SessionState::Missing => Ok(false),
@@ -156,7 +155,7 @@ pub fn overlay_live(paths: &ProfilePaths) -> Result<bool> {
 ///
 /// Precondition: the caller serialized commands, skipped live profiles, and
 /// ran `crash::recover`; `DIR` must be a plain directory here.
-pub fn startup(state: &State, profile: &AppProfile) -> Result<()> {
+pub fn startup(state: &State, profile: &AppProfile) -> anyhow::Result<()> {
     let paths = state.paths_for(profile);
 
     if paths.dir.is_symlink() || !paths.dir.is_dir() {
@@ -228,7 +227,7 @@ fn rollback_failed_startup(
     }
 }
 
-fn rollback_startup(paths: &ProfilePaths) -> Result<()> {
+fn rollback_startup(paths: &ProfilePaths) -> anyhow::Result<()> {
     if matches!(
         overlay::mount_state(&paths.tmp)?,
         overlay::MountState::Mounted | overlay::MountState::Disconnected
@@ -238,7 +237,7 @@ fn rollback_startup(paths: &ProfilePaths) -> Result<()> {
     rollback_detached_startup(paths)
 }
 
-fn rollback_detached_startup(paths: &ProfilePaths) -> Result<()> {
+fn rollback_detached_startup(paths: &ProfilePaths) -> anyhow::Result<()> {
     match fs_err::symlink_metadata(&paths.dir) {
         Err(error) if error.kind() == ErrorKind::NotFound => {}
         Err(error) => {
@@ -279,7 +278,7 @@ pub enum ResyncOutcome {
 pub fn resync(
     state: &State,
     profile: &AppProfile,
-) -> Result<ResyncOutcome> {
+) -> anyhow::Result<ResyncOutcome> {
     let paths = state.paths_for(profile);
     if !overlay_live(&paths)? {
         debug!(dir = %paths.dir.display(), "not live; skipping resync");
@@ -316,7 +315,7 @@ pub enum UnsyncOutcome {
 pub fn unsync(
     state: &State,
     profile: &AppProfile,
-) -> Result<UnsyncOutcome> {
+) -> anyhow::Result<UnsyncOutcome> {
     let paths = state.paths_for(profile);
     if !overlay_live(&paths)? {
         debug!(dir = %paths.dir.display(), "not live; unsync is a no-op");
@@ -380,7 +379,9 @@ pub fn unsync(
     Ok(UnsyncOutcome::TornDown)
 }
 
-fn promote_unmounted_checkpoint(paths: &ProfilePaths) -> Result<()> {
+fn promote_unmounted_checkpoint(
+    paths: &ProfilePaths,
+) -> anyhow::Result<()> {
     fs_err::remove_file(&paths.dir)?;
     // Best-effort: durable state is in BACK_OVFS, and tmpfs dies on reboot.
     for directory in [&paths.tmp, &paths.upper, &paths.work] {
@@ -432,7 +433,7 @@ fn promote_unmounted_checkpoint(paths: &ProfilePaths) -> Result<()> {
 }
 
 /// Copy permission bits from `src` to `dst`.
-fn copy_mode(src: &Path, dst: &Path) -> Result<()> {
+fn copy_mode(src: &Path, dst: &Path) -> anyhow::Result<()> {
     use std::fs::Permissions;
     use std::os::unix::fs::PermissionsExt as _;
     let mode = fs_err::metadata(src)?.permissions().mode();
@@ -440,14 +441,14 @@ fn copy_mode(src: &Path, dst: &Path) -> Result<()> {
     Ok(())
 }
 
-fn fsync_parent(path: &Path) -> Result<()> {
+fn fsync_parent(path: &Path) -> anyhow::Result<()> {
     let parent = path.parent().with_context(|| {
         format!("{} has no parent directory", path.display())
     })?;
     fsync_dir(parent)
 }
 
-fn next_stale_backup(backup: &Path) -> Result<PathBuf> {
+fn next_stale_backup(backup: &Path) -> anyhow::Result<PathBuf> {
     for index in 0..1024 {
         let suffix = if index == 0 {
             "-stale".to_owned()
@@ -465,7 +466,7 @@ fn next_stale_backup(backup: &Path) -> Result<PathBuf> {
     )
 }
 
-fn metadata_if_exists(path: &Path) -> Result<Option<Metadata>> {
+fn metadata_if_exists(path: &Path) -> anyhow::Result<Option<Metadata>> {
     match fs_err::symlink_metadata(path) {
         Ok(metadata) => Ok(Some(metadata)),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
@@ -473,7 +474,7 @@ fn metadata_if_exists(path: &Path) -> Result<Option<Metadata>> {
     }
 }
 
-fn fsync_dir(dir_path: &Path) -> Result<()> {
+fn fsync_dir(dir_path: &Path) -> anyhow::Result<()> {
     let file = File::open(dir_path)?;
     match file.sync_all() {
         Ok(()) => Ok(()),

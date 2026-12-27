@@ -12,7 +12,6 @@ use std::process::Output;
 use std::time::SystemTime;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use rustix::fs::CWD;
 use rustix::fs::RenameFlags;
@@ -34,14 +33,14 @@ pub enum Outcome {
 }
 
 /// Build and atomically publish one checkpoint.
-pub fn run(paths: &ProfilePaths) -> Result<Outcome> {
+pub fn run(paths: &ProfilePaths) -> anyhow::Result<Outcome> {
     run_with(paths, exec::output)
 }
 
 fn run_with(
     paths: &ProfilePaths,
-    execute: impl FnOnce(&mut Command) -> Result<Output>,
-) -> Result<Outcome> {
+    execute: impl FnOnce(&mut Command) -> anyhow::Result<Output>,
+) -> anyhow::Result<Outcome> {
     prepare_staging(paths)?;
     let outcome = match rsync_to_staging(paths, execute) {
         Ok(outcome) => outcome,
@@ -61,7 +60,7 @@ fn run_with(
 fn cleanup_failed_build(
     paths: &ProfilePaths,
     error: anyhow::Error,
-) -> Result<Outcome> {
+) -> anyhow::Result<Outcome> {
     match discard_staging(paths) {
         Ok(()) => Err(error),
         Err(cleanup_error) => Err(error.context(format!(
@@ -70,7 +69,7 @@ fn cleanup_failed_build(
     }
 }
 
-fn prepare_staging(paths: &ProfilePaths) -> Result<()> {
+fn prepare_staging(paths: &ProfilePaths) -> anyhow::Result<()> {
     discard_staging(paths)?;
     fs_err::create_dir_all(&paths.back_ovfs_stage)?;
     Ok(())
@@ -80,8 +79,8 @@ fn prepare_staging(paths: &ProfilePaths) -> Result<()> {
 /// without allowing an interrupted run to mutate the committed mirror.
 fn rsync_to_staging(
     paths: &ProfilePaths,
-    execute: impl FnOnce(&mut Command) -> Result<Output>,
-) -> Result<Outcome> {
+    execute: impl FnOnce(&mut Command) -> anyhow::Result<Output>,
+) -> anyhow::Result<Outcome> {
     let mut command = Command::new("rsync");
     command.args([
         "-aX",
@@ -124,7 +123,7 @@ fn rsync_to_staging(
     }
 }
 
-fn commit_staging(paths: &ProfilePaths) -> Result<()> {
+fn commit_staging(paths: &ProfilePaths) -> anyhow::Result<()> {
     fsync_dir(&paths.back_ovfs_stage)?;
     if plain_directory_exists(&paths.back_ovfs)? {
         renameat_with(
@@ -168,7 +167,7 @@ fn commit_staging(paths: &ProfilePaths) -> Result<()> {
     Ok(())
 }
 
-fn write_internal_marker(directory: &Path) -> Result<()> {
+fn write_internal_marker(directory: &Path) -> anyhow::Result<()> {
     use fs_err::OpenOptions;
 
     let marker = marker_path(directory);
@@ -182,27 +181,31 @@ fn write_internal_marker(directory: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn is_committed(paths: &ProfilePaths) -> Result<bool> {
+pub fn is_committed(paths: &ProfilePaths) -> anyhow::Result<bool> {
     if marker_modified(&paths.back_ovfs)?.is_some() {
         return Ok(true);
     }
     legacy_marker_modified(paths).map(|modified| modified.is_some())
 }
 
-pub fn committed_at(paths: &ProfilePaths) -> Result<Option<SystemTime>> {
+pub fn committed_at(
+    paths: &ProfilePaths,
+) -> anyhow::Result<Option<SystemTime>> {
     if let Some(modified) = marker_modified(&paths.back_ovfs)? {
         return Ok(Some(modified));
     }
     legacy_marker_modified(paths)
 }
 
-fn marker_modified(directory: &Path) -> Result<Option<SystemTime>> {
+fn marker_modified(
+    directory: &Path,
+) -> anyhow::Result<Option<SystemTime>> {
     managed_file_modified(&marker_path(directory), "checkpoint marker")
 }
 
 fn legacy_marker_modified(
     paths: &ProfilePaths,
-) -> Result<Option<SystemTime>> {
+) -> anyhow::Result<Option<SystemTime>> {
     managed_file_modified(
         &paths.legacy_back_ovfs_committed,
         "legacy checkpoint marker",
@@ -212,7 +215,7 @@ fn legacy_marker_modified(
 fn managed_file_modified(
     path: &Path,
     description: &str,
-) -> Result<Option<SystemTime>> {
+) -> anyhow::Result<Option<SystemTime>> {
     match fs_err::symlink_metadata(path) {
         Ok(metadata) if metadata.is_file() => metadata
             .modified()
@@ -224,11 +227,11 @@ fn managed_file_modified(
     }
 }
 
-pub fn remove_marker(directory: &Path) -> Result<()> {
+pub fn remove_marker(directory: &Path) -> anyhow::Result<()> {
     remove_managed_file(&marker_path(directory), "checkpoint marker")
 }
 
-pub fn remove_legacy_marker(paths: &ProfilePaths) -> Result<()> {
+pub fn remove_legacy_marker(paths: &ProfilePaths) -> anyhow::Result<()> {
     remove_managed_file(
         &paths.legacy_back_ovfs_committed,
         "legacy checkpoint marker",
@@ -239,11 +242,11 @@ fn marker_path(directory: &Path) -> std::path::PathBuf {
     directory.join(MARKER_NAME)
 }
 
-pub fn discard_staging(paths: &ProfilePaths) -> Result<()> {
+pub fn discard_staging(paths: &ProfilePaths) -> anyhow::Result<()> {
     remove_managed_directory(&paths.back_ovfs_stage)
 }
 
-fn remove_managed_directory(path: &Path) -> Result<()> {
+fn remove_managed_directory(path: &Path) -> anyhow::Result<()> {
     match fs_err::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() => {
             Ok(fs_err::remove_dir_all(path)?)
@@ -256,7 +259,10 @@ fn remove_managed_directory(path: &Path) -> Result<()> {
     }
 }
 
-fn remove_managed_file(path: &Path, description: &str) -> Result<()> {
+fn remove_managed_file(
+    path: &Path,
+    description: &str,
+) -> anyhow::Result<()> {
     match fs_err::symlink_metadata(path) {
         Ok(metadata) if metadata.is_file() => {
             Ok(fs_err::remove_file(path)?)
@@ -267,7 +273,7 @@ fn remove_managed_file(path: &Path, description: &str) -> Result<()> {
     }
 }
 
-fn plain_directory_exists(path: &Path) -> Result<bool> {
+fn plain_directory_exists(path: &Path) -> anyhow::Result<bool> {
     match fs_err::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() => Ok(true),
         Ok(_) => bail!("{} is not a plain directory", path.display()),
@@ -276,14 +282,14 @@ fn plain_directory_exists(path: &Path) -> Result<bool> {
     }
 }
 
-fn fsync_parent(path: &Path) -> Result<()> {
+fn fsync_parent(path: &Path) -> anyhow::Result<()> {
     let parent = path.parent().with_context(|| {
         format!("{} has no parent directory", path.display())
     })?;
     fsync_dir(parent)
 }
 
-fn fsync_dir(path: &Path) -> Result<()> {
+fn fsync_dir(path: &Path) -> anyhow::Result<()> {
     use fs_err::File;
 
     let file = File::open(path)?;

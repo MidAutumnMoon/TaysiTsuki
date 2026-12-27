@@ -4,7 +4,6 @@ use std::process::Command;
 use std::process::Stdio;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::ensure;
 use tracing::debug;
 
@@ -13,11 +12,11 @@ const CONNECT_TIMEOUT_SECONDS: &str = "30";
 const REQUEST_TIMEOUT_SECONDS: &str = "900";
 const PARALLEL_HEAD_TIMEOUT_SECONDS: &str = "60";
 
-pub fn get(url: &str) -> Result<Vec<u8>> {
+pub fn get(url: &str) -> anyhow::Result<Vec<u8>> {
     run(&mut base_command(), Some(url), None)
 }
 
-pub fn get_github(url: &str) -> Result<Vec<u8>> {
+pub fn get_github(url: &str) -> anyhow::Result<Vec<u8>> {
     let mut command = base_command();
     command.args([
         "--header",
@@ -39,7 +38,7 @@ pub fn get_github(url: &str) -> Result<Vec<u8>> {
     run(&mut command, Some(url), config.as_deref())
 }
 
-pub fn head(url: &str) -> Result<()> {
+pub fn head(url: &str) -> anyhow::Result<()> {
     let mut command = base_command();
     command.arg("--head");
     run(&mut command, Some(url), None)?;
@@ -49,7 +48,7 @@ pub fn head(url: &str) -> Result<()> {
 pub fn parallel_head_status(
     urls: &[String],
     max_parallel: usize,
-) -> Result<Vec<u16>> {
+) -> anyhow::Result<Vec<u16>> {
     use indoc::formatdoc;
 
     if urls.is_empty() {
@@ -94,7 +93,7 @@ pub fn parallel_head_status(
 fn parse_parallel_head_output(
     raw: &str,
     expected_count: usize,
-) -> Result<Vec<u16>> {
+) -> anyhow::Result<Vec<u16>> {
     let mut statuses = vec![None; expected_count];
     for line in raw.lines() {
         let trimmed = line.trim();
@@ -157,7 +156,7 @@ fn run(
     command: &mut Command,
     url: Option<&str>,
     config: Option<&str>,
-) -> Result<Vec<u8>> {
+) -> anyhow::Result<Vec<u8>> {
     let label = url.unwrap_or("parallel HEAD batch");
     // `--config -` must precede `-- <url>` so curl does not parse it as a URL.
     if config.is_some() {

@@ -9,13 +9,14 @@
 
 use std::path::Path;
 
-use anyhow::Result;
-
 use crate::apps::AppKind;
 use crate::apps::AppProfile;
 use crate::apps::discover_fixed;
 
-pub fn discover(user: &str, home: &Path) -> Result<Vec<AppProfile>> {
+pub fn discover(
+    user: &str,
+    home: &Path,
+) -> anyhow::Result<Vec<AppProfile>> {
     discover_fixed(
         AppKind::CherryStudio,
         user,

@@ -4,7 +4,6 @@ use std::process::Command;
 
 use anstream::adapter::strip_str;
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::ensure;
 use serde::Deserialize;
 use serde::Serialize;
@@ -25,7 +24,7 @@ pub fn prefetch_github_tag(
     owner: &str,
     repo: &str,
     tag: &str,
-) -> Result<SriHash> {
+) -> anyhow::Result<SriHash> {
     let url = format!(
         "https://github.com/{owner}/{repo}/archive/refs/tags/{tag}.tar.gz"
     );
@@ -36,18 +35,18 @@ pub fn prefetch_github_commit(
     owner: &str,
     repo: &str,
     commit: &str,
-) -> Result<SriHash> {
+) -> anyhow::Result<SriHash> {
     let url = format!(
         "https://github.com/{owner}/{repo}/archive/{commit}.tar.gz"
     );
     prefetch_unpack(&url)
 }
 
-pub fn prefetch_url(url: &str) -> Result<SriHash> {
+pub fn prefetch_url(url: &str) -> anyhow::Result<SriHash> {
     run_prefetch(&["store", "prefetch-file", "--json", url])
 }
 
-fn prefetch_unpack(url: &str) -> Result<SriHash> {
+fn prefetch_unpack(url: &str) -> anyhow::Result<SriHash> {
     run_prefetch(&[
         "store",
         "prefetch-file",
@@ -59,7 +58,7 @@ fn prefetch_unpack(url: &str) -> Result<SriHash> {
     ])
 }
 
-fn run_prefetch(args: &[&str]) -> Result<SriHash> {
+fn run_prefetch(args: &[&str]) -> anyhow::Result<SriHash> {
     #[derive(Deserialize)]
     struct PrefetchOutput {
         hash: String,
@@ -84,7 +83,7 @@ pub fn eval_flake<Args, Out>(
     root: &Path,
     args: &Args,
     body: &str,
-) -> Result<Out>
+) -> anyhow::Result<Out>
 where
     Args: Serialize,
     Out: DeserializeOwned,
@@ -143,7 +142,7 @@ pub fn compute_fixed_output_hash(
     hash_name: &str,
     derivation_subpath: &str,
     candidate: &Pin,
-) -> Result<SriHash> {
+) -> anyhow::Result<SriHash> {
     use indoc::indoc;
 
     #[derive(Serialize)]
@@ -228,7 +227,7 @@ pub fn compute_fixed_output_hash(
 fn derivation_output_hash(
     show: &[u8],
     derivation_path: &str,
-) -> Result<Option<String>> {
+) -> anyhow::Result<Option<String>> {
     let json: serde_json::Value = serde_json::from_slice(show)
         .context("Failed to parse nix derivation show JSON")?;
     let derivations = json.get("derivations").unwrap_or(&json);

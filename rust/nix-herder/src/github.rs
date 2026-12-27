@@ -1,7 +1,6 @@
 use std::str;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
 use serde::Deserialize;
@@ -28,7 +27,7 @@ pub struct Release {
 }
 
 impl Release {
-    pub fn strip_tag(&self, prefix: &str) -> Result<&str> {
+    pub fn strip_tag(&self, prefix: &str) -> anyhow::Result<&str> {
         self.tag.strip_prefix(prefix).with_context(|| {
             format!(
                 "Release tag {:?} does not start with expected prefix {prefix:?}",
@@ -37,7 +36,7 @@ impl Release {
         })
     }
 
-    pub fn asset(&self, name: &str) -> Result<&Asset> {
+    pub fn asset(&self, name: &str) -> anyhow::Result<&Asset> {
         self.assets
             .iter()
             .find(|asset| asset.name == name)
@@ -56,7 +55,7 @@ pub struct Asset {
 }
 
 impl Asset {
-    pub fn digest_sri(&self) -> Result<Option<SriHash>> {
+    pub fn digest_sri(&self) -> anyhow::Result<Option<SriHash>> {
         let Some(digest) = &self.digest else {
             return Ok(None);
         };
@@ -113,7 +112,7 @@ fn source_ref(source: &Source) -> Option<(&str, &str, &str)> {
     }
 }
 
-pub fn latest_release(owner: &str, repo: &str) -> Result<Release> {
+pub fn latest_release(owner: &str, repo: &str) -> anyhow::Result<Release> {
     let url = format!(
         "{GITHUB_API_ORIGIN}/repos/{owner}/{repo}/releases/latest"
     );
@@ -131,7 +130,7 @@ pub fn latest_release(owner: &str, repo: &str) -> Result<Release> {
     Ok(release)
 }
 
-pub fn head_commit(owner: &str, repo: &str) -> Result<String> {
+pub fn head_commit(owner: &str, repo: &str) -> anyhow::Result<String> {
     let url = format!(
         "{GITHUB_ORIGIN}/{owner}/{repo}.git/info/refs?service=git-upload-pack"
     );
@@ -147,7 +146,7 @@ pub fn commit_date(
     owner: &str,
     repo: &str,
     commit: &str,
-) -> Result<String> {
+) -> anyhow::Result<String> {
     use serde_json::Value;
     use time::OffsetDateTime;
     use time::UtcOffset;
@@ -183,7 +182,7 @@ pub fn commit_date(
 }
 
 /// Parses a Git Smart HTTP protocol v0 ref advertisement made of pkt-lines.
-fn parse_head_ref(mut body: &[u8]) -> Result<String> {
+fn parse_head_ref(mut body: &[u8]) -> anyhow::Result<String> {
     const FLUSH_PACKET_LENGTH: usize = 0;
 
     while !body.is_empty() {

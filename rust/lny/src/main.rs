@@ -5,7 +5,6 @@ mod step;
 use std::path::PathBuf;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use tracing::info;
 use tracing::trace;
 use tracing::warn;
@@ -51,7 +50,7 @@ fn cli() -> ino_cli::Command<CliOpts> {
         }))
 }
 
-fn main() -> Result<()> {
+fn main() -> anyhow::Result<()> {
     let cliopts = cli().parse_or_exit();
     let _log_guard = ino_tracing::init_tracing_subscriber();
 

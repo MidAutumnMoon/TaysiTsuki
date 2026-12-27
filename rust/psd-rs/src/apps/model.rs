@@ -5,7 +5,6 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use serde::Deserialize;
 use strum::AsRefStr;
 use strum::EnumIter;
@@ -100,7 +99,7 @@ impl AppProfile {
         kind: AppKind,
         user: &str,
         home: &Path,
-    ) -> Result<Vec<Self>> {
+    ) -> anyhow::Result<Vec<Self>> {
         match kind {
             AppKind::Firefox => firefox::discover(user, home),
             AppKind::Chromium => chromium::discover(user, home),
@@ -115,7 +114,7 @@ pub fn with_suffix(
     kind: AppKind,
     user: &str,
     path: PathBuf,
-) -> Result<AppProfile> {
+) -> anyhow::Result<AppProfile> {
     let suffix = path
         .file_name()
         .context("profile path has no final component")?
@@ -135,7 +134,7 @@ pub fn discover_fixed(
     kind: AppKind,
     user: &str,
     path: PathBuf,
-) -> Result<Vec<AppProfile>> {
+) -> anyhow::Result<Vec<AppProfile>> {
     if !path.is_dir() && !path.is_symlink() {
         return Ok(Vec::new());
     }

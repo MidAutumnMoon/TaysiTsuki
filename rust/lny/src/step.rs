@@ -9,7 +9,6 @@ use crate::blueprint::AbsPath;
 use crate::blueprint::Symlink;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use rand::RngExt as _;
 use tracing::debug;
@@ -128,7 +127,7 @@ impl StepQueue {
         Self { steps }
     }
 
-    pub fn check_feasibility(&self) -> Result<()> {
+    pub fn check_feasibility(&self) -> anyhow::Result<()> {
         for step in &self.steps {
             step.check_feasibility()?;
         }
@@ -221,17 +220,17 @@ impl Step {
     /// [`Self::ensure_creatable_topology`]. ENOSPC, permission errors,
     /// and similar surface only at [`Self::execute`] time.
     #[inline]
-    pub fn check_feasibility(&self) -> Result<()> {
+    pub fn check_feasibility(&self) -> anyhow::Result<()> {
         self.real_execute(true)
     }
 
     #[inline]
-    pub fn execute(self) -> Result<()> {
+    pub fn execute(self) -> anyhow::Result<()> {
         self.real_execute(false)
     }
 
     #[tracing::instrument(name = "step_execute", skip(self))]
-    fn real_execute(&self, dry: bool) -> Result<()> {
+    fn real_execute(&self, dry: bool) -> anyhow::Result<()> {
         trace!(?self);
         match self {
             Self::Ensure { symlink } => {
@@ -259,7 +258,10 @@ impl Step {
 
     #[tracing::instrument]
     #[inline]
-    fn create_symlink(new_symlink: &Symlink, dry: bool) -> Result<()> {
+    fn create_symlink(
+        new_symlink: &Symlink,
+        dry: bool,
+    ) -> anyhow::Result<()> {
         let Symlink { src, dst } = new_symlink;
         let dst_fact = DstFact::check(src, dst)?;
 
@@ -311,7 +313,7 @@ impl Step {
         new_src: &Path,
         old_src: &Path,
         dry: bool,
-    ) -> Result<()> {
+    ) -> anyhow::Result<()> {
         // A prior run may have already swapped this link but died
         // before recording it. If dst already points to the new src
         // the replacement is done; the old-src check below would
@@ -384,7 +386,10 @@ impl Step {
         Ok(())
     }
 
-    fn remove_symlink(old_symlink: &Symlink, dry: bool) -> Result<()> {
+    fn remove_symlink(
+        old_symlink: &Symlink,
+        dry: bool,
+    ) -> anyhow::Result<()> {
         let Symlink { src, dst } = old_symlink;
         let dst_fact = DstFact::check(src, dst)?;
 
@@ -423,7 +428,7 @@ impl Step {
         new_symlink: &Symlink,
         old_symlinks: &[Symlink],
         dry: bool,
-    ) -> Result<()> {
+    ) -> anyhow::Result<()> {
         if old_symlinks.is_empty()
             || !old_symlinks.iter().all(|old_symlink| {
                 new_symlink.dst_is_ancestor_of(old_symlink)
@@ -502,7 +507,7 @@ impl Step {
         new_symlinks: &[Symlink],
         old_symlink: &Symlink,
         dry: bool,
-    ) -> Result<()> {
+    ) -> anyhow::Result<()> {
         if new_symlinks.is_empty()
             || !new_symlinks.iter().all(|new_symlink| {
                 old_symlink.dst_is_ancestor_of(new_symlink)
@@ -552,7 +557,7 @@ impl Step {
     fn directory_will_be_pruned(
         path: &Path,
         old_symlinks: &[Symlink],
-    ) -> Result<bool> {
+    ) -> anyhow::Result<bool> {
         let has_managed_descendant = old_symlinks
             .iter()
             .any(|old_symlink| old_symlink.dst.starts_with(path));
@@ -594,7 +599,7 @@ impl Step {
     /// path produce clear OS-level messages; topology errors do not.
     #[inline]
     #[tracing::instrument]
-    fn ensure_creatable_topology(dst: &Path) -> Result<()> {
+    fn ensure_creatable_topology(dst: &Path) -> anyhow::Result<()> {
         debug!("check topology of dst");
         let Some(parent) = dst.parent() else {
             bail!(r#"dst "{}" has no parent"#, dst.display());
@@ -623,7 +628,7 @@ impl Step {
     /// all symlinks in a managed tree belong to lny.
     #[inline]
     #[tracing::instrument]
-    fn remove_empty_parent_dirs(path: &Path) -> Result<()> {
+    fn remove_empty_parent_dirs(path: &Path) -> anyhow::Result<()> {
         debug!("attempt to remove empty parent dirs");
         trace!(?path);
         for ancestor in path.ancestors() {
@@ -662,7 +667,7 @@ pub enum DstFact {
 impl DstFact {
     #[inline]
     #[tracing::instrument(name = "dst_fact_check")]
-    pub fn check(src: &Path, dst: &Path) -> Result<Self> {
+    pub fn check(src: &Path, dst: &Path) -> anyhow::Result<Self> {
         debug!("check potential collision");
         match fs_err::symlink_metadata(dst) {
             Ok(metadata) if metadata.is_symlink() => {

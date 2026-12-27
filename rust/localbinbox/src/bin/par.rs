@@ -8,7 +8,6 @@ use std::process::Command;
 use anstyle::AnsiColor;
 use anstyle::Style;
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
 use ino_iter::InoIter as _;
@@ -20,7 +19,7 @@ const CFG_PAR2: Option<&str> = option_env!("CFG_PAR2");
 const INFO_STYLE: Style = AnsiColor::Blue.on_default();
 const WARN_STYLE: Style = AnsiColor::Yellow.on_default();
 
-fn main() -> Result<()> {
+fn main() -> anyhow::Result<()> {
     let cwd = current_dir().context("Failed to get CWD")?;
     let args = env::args().skip(1).collect_vec();
 
@@ -47,7 +46,7 @@ fn main() -> Result<()> {
     let inputs = paths
         .into_iter()
         .map(Input::parse)
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<anyhow::Result<Vec<_>>>()?;
 
     for input in &inputs {
         par2(input).with_context(|| {
@@ -64,7 +63,7 @@ struct Input {
 }
 
 impl Input {
-    fn parse(path: PathBuf) -> Result<Self> {
+    fn parse(path: PathBuf) -> anyhow::Result<Self> {
         ensure!(path.is_absolute(), "{} is not absolute", path.display());
         let source_files = if path.is_file() {
             anstream::eprintln!("{WARN_STYLE}File mode{WARN_STYLE:#}");
@@ -79,7 +78,7 @@ impl Input {
                 .into_iter()
                 .select(|path| path.is_file() && !is_par2_name(path))
                 .map(|path| SourceFile::new(&path))
-                .collect::<Result<Vec<_>>>()?
+                .collect::<anyhow::Result<Vec<_>>>()?
         } else {
             bail!("{} is neither file nor dir", path.display());
         };
@@ -95,7 +94,7 @@ struct SourceFile {
 }
 
 impl SourceFile {
-    fn new(path: &Path) -> Result<Self> {
+    fn new(path: &Path) -> anyhow::Result<Self> {
         let name = path
             .file_name()
             .and_then(OsStr::to_str)
@@ -118,7 +117,7 @@ impl SourceFile {
 }
 
 /// Generate one `<name>.par2` recovery volume per source file.
-fn par2(input: &Input) -> Result<()> {
+fn par2(input: &Input) -> anyhow::Result<()> {
     anstream::eprintln!(
         "{WARN_STYLE}Par2archive for {}{WARN_STYLE:#}",
         input.path.display()
@@ -129,7 +128,7 @@ fn par2(input: &Input) -> Result<()> {
     Ok(())
 }
 
-fn create_par2_volume(source_file: &SourceFile) -> Result<()> {
+fn create_par2_volume(source_file: &SourceFile) -> anyhow::Result<()> {
     let SourceFile { parent, name } = source_file;
     anstream::eprintln!(
         "{INFO_STYLE}Par2archive file {name}{INFO_STYLE:#}"
@@ -190,7 +189,7 @@ fn par2_cmd_template(subcommand: &str, parent: &Path) -> Command {
 }
 
 /// Run `cmd` and require a successful exit.
-fn runner(cmd: &mut Command, what: &str) -> Result<()> {
+fn runner(cmd: &mut Command, what: &str) -> anyhow::Result<()> {
     let status = cmd
         .spawn()
         .with_context(|| format!("Failed to spawn {what}"))?
@@ -201,7 +200,10 @@ fn runner(cmd: &mut Command, what: &str) -> Result<()> {
 
 /// Volume files for `name` in `parent`: `<name>.volNNN+MMM.par2`,
 /// where par2 picks `NNN`/`MMM` from the source size.
-fn volume_files(parent: &Path, name: &str) -> Result<Vec<PathBuf>> {
+fn volume_files(
+    parent: &Path,
+    name: &str,
+) -> anyhow::Result<Vec<PathBuf>> {
     let prefix = format!("{name}.vol");
     Ok(collect_read_dir(parent)?
         .into_iter()

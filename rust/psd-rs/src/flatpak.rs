@@ -8,14 +8,16 @@ use std::path::Path;
 use std::process::Command;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use tracing::info;
 
 use crate::exec;
 
 /// Ensure the flatpak `app_id` has filesystem access to `psd_path`
 /// (the psd tmpfs root). No-op if already granted.
-pub fn ensure_psd_access(app_id: &str, psd_path: &Path) -> Result<()> {
+pub fn ensure_psd_access(
+    app_id: &str,
+    psd_path: &Path,
+) -> anyhow::Result<()> {
     let psd_path = psd_path.display().to_string();
 
     if has_filesystem(app_id, &psd_path)? {
@@ -34,7 +36,7 @@ pub fn ensure_psd_access(app_id: &str, psd_path: &Path) -> Result<()> {
 
 /// True if `flatpak override --user --show <app_id>` already grants
 /// `path`.
-fn has_filesystem(app_id: &str, path: &str) -> Result<bool> {
+fn has_filesystem(app_id: &str, path: &str) -> anyhow::Result<bool> {
     let out = exec::output(
         Command::new("flatpak")
             .args(["override", "--user", "--show", app_id]),

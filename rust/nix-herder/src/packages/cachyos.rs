@@ -4,7 +4,6 @@ use std::path::Path;
 use std::str;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
 use serde::Deserialize;
@@ -27,7 +26,7 @@ pub(super) fn register(registry: &mut Registry) {
     registry.update("cachyos", update_package);
 }
 
-fn update_package(update: &Update<'_>) -> Result<Outcome> {
+fn update_package(update: &Update<'_>) -> anyhow::Result<Outcome> {
     let pinned: Release = update.read_json(RELEASE_RELATIVE_PATH)?;
     let upstream = fetch_upstream()?;
 
@@ -54,7 +53,7 @@ fn update_package(update: &Update<'_>) -> Result<Outcome> {
     )
 }
 
-fn fetch_upstream() -> Result<Release> {
+fn fetch_upstream() -> anyhow::Result<Release> {
     let url = format!(
         "{MIRROR_ORIGIN}/repo/{ARCHITECTURE}/{REPOSITORY}/{REPOSITORY}.files"
     );
@@ -109,7 +108,7 @@ fn classify_repository_entry(path: &Path) -> Option<RepositoryEntry<'_>> {
 ///
 /// `<dir>/files` typically precedes `<dir>/desc`, so candidate `files` entries are
 /// buffered by directory name and parsed once `PACKAGE_NAME` is matched.
-fn select_kernel(bytes: &[u8], url: &str) -> Result<Release> {
+fn select_kernel(bytes: &[u8], url: &str) -> anyhow::Result<Release> {
     let tar_bytes = decompress_zstd(bytes)
         .with_context(|| format!("Failed to decompress {url}"))?;
     let mut archive = tar::Archive::new(tar_bytes.as_slice());
@@ -190,7 +189,7 @@ fn select_kernel(bytes: &[u8], url: &str) -> Result<Release> {
     })
 }
 
-fn decompress_zstd(mut remaining: &[u8]) -> Result<Vec<u8>> {
+fn decompress_zstd(mut remaining: &[u8]) -> anyhow::Result<Vec<u8>> {
     use ruzstd::decoding::StreamingDecoder;
 
     let mut decompressed = Vec::new();
@@ -202,7 +201,9 @@ fn decompress_zstd(mut remaining: &[u8]) -> Result<Vec<u8>> {
     Ok(decompressed)
 }
 
-fn parse_package_description(bytes: &[u8]) -> Result<PackageDescription> {
+fn parse_package_description(
+    bytes: &[u8],
+) -> anyhow::Result<PackageDescription> {
     let content = str::from_utf8(bytes)
         .context("Repository desc is not valid UTF-8")?
         .trim_end_matches('\n');
@@ -248,7 +249,7 @@ fn parse_package_description(bytes: &[u8]) -> Result<PackageDescription> {
     })
 }
 
-fn parse_module_directory(bytes: &[u8]) -> Result<String> {
+fn parse_module_directory(bytes: &[u8]) -> anyhow::Result<String> {
     let content = str::from_utf8(bytes)
         .context("Repository files list is not valid UTF-8")?;
     let mut module_directories = content.lines().filter_map(|line| {
@@ -272,7 +273,7 @@ fn assign_description_field(
     slot: &mut Option<String>,
     field: &str,
     value: &str,
-) -> Result<()> {
+) -> anyhow::Result<()> {
     ensure!(
         !value.is_empty() && !value.contains('\n'),
         "Invalid %{field}% value in repository desc"
@@ -285,7 +286,7 @@ fn assign_description_field(
 fn read_archive_metadata<Reader>(
     entry: &mut tar::Entry<'_, Reader>,
     path: &Path,
-) -> Result<Vec<u8>>
+) -> anyhow::Result<Vec<u8>>
 where
     Reader: Read,
 {

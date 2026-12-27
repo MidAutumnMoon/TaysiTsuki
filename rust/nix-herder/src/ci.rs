@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
 use serde::Deserialize;
@@ -46,7 +45,7 @@ pub fn plan(
     root: &Path,
     builds: &BTreeMap<&'static str, BuildCost>,
     options: &PlanOptions,
-) -> Result<CiPlan> {
+) -> anyhow::Result<CiPlan> {
     let attr_paths: Vec<&str> = builds.keys().copied().collect();
     let evaluated = eval_targets(root, &options.system, &attr_paths)?;
     ensure!(
@@ -63,7 +62,7 @@ pub fn plan(
             let store_hash = extract_store_hash(out_path)?;
             Ok((attr_path, cost, store_hash))
         })
-        .collect::<Result<_>>()?;
+        .collect::<anyhow::Result<_>>()?;
 
     for origin in [CACHIX_ORIGIN, NIXOS_CACHE_ORIGIN] {
         if uncached.is_empty() {
@@ -132,7 +131,7 @@ fn eval_targets(
     root: &Path,
     system: &str,
     attr_paths: &[&str],
-) -> Result<EvalOutput> {
+) -> anyhow::Result<EvalOutput> {
     #[derive(Serialize)]
     struct EvalArgs<'input> {
         system: &'input str,
@@ -160,7 +159,7 @@ fn eval_targets(
     .context("Failed to evaluate CI plan")
 }
 
-fn extract_store_hash(out_path: &str) -> Result<&str> {
+fn extract_store_hash(out_path: &str) -> anyhow::Result<&str> {
     let rest = out_path
         .strip_prefix(NIX_STORE_PREFIX)
         .with_context(|| format!("Not a Nix store path: {out_path:?}"))?;

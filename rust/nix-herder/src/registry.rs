@@ -6,7 +6,6 @@ use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::ensure;
 use rayon::ThreadPoolBuilder;
 use rayon::iter::IntoParallelRefIterator as _;
@@ -58,7 +57,7 @@ enum Mode {
     Update,
 }
 
-pub type UpdateHandler = fn(&Update<'_>) -> Result<Outcome>;
+pub type UpdateHandler = fn(&Update<'_>) -> anyhow::Result<Outcome>;
 
 #[derive(Default)]
 pub struct Registry {
@@ -116,7 +115,7 @@ impl Outcome {
         relative_path: &'static str,
         value: &T,
         summary_markdown: String,
-    ) -> Result<Self>
+    ) -> anyhow::Result<Self>
     where
         T: Serialize,
     {
@@ -208,7 +207,7 @@ impl RunContext<'_> {
         self.cancelled.store(true, Ordering::Relaxed);
     }
 
-    fn ensure_not_cancelled(&self) -> Result<()> {
+    fn ensure_not_cancelled(&self) -> anyhow::Result<()> {
         ensure!(
             !self.cancelled.load(Ordering::Relaxed),
             "Cancelled because another package failed"
@@ -216,7 +215,10 @@ impl RunContext<'_> {
         Ok(())
     }
 
-    fn with_nix<T>(&self, run: impl FnOnce() -> Result<T>) -> Result<T> {
+    fn with_nix<T>(
+        &self,
+        run: impl FnOnce() -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
         self.ensure_not_cancelled()?;
         let _permit = self.nix_semaphore.acquire();
         self.ensure_not_cancelled()?;
@@ -282,14 +284,18 @@ impl Update<'_> {
         None
     }
 
-    pub fn read_json<T>(&self, relative_path: &str) -> Result<T>
+    pub fn read_json<T>(&self, relative_path: &str) -> anyhow::Result<T>
     where
         T: DeserializeOwned,
     {
         pin::read_json(&self.run.root.join(relative_path))
     }
 
-    pub fn pin_asset(&self, version: &str, asset: &Asset) -> Result<Pin> {
+    pub fn pin_asset(
+        &self,
+        version: &str,
+        asset: &Asset,
+    ) -> anyhow::Result<Pin> {
         let hash = match asset.digest_sri()? {
             Some(hash) => hash,
             None => self.run.with_nix(|| nix::prefetch_url(&asset.url))?,
@@ -301,7 +307,7 @@ impl Update<'_> {
         &self,
         version: &str,
         release: &Release,
-    ) -> Result<Pin> {
+    ) -> anyhow::Result<Pin> {
         let hash = self.run.with_nix(|| {
             nix::prefetch_github_tag(
                 &release.owner,
@@ -323,7 +329,7 @@ impl Update<'_> {
         owner: &str,
         repo: &str,
         commit: &str,
-    ) -> Result<Pin> {
+    ) -> anyhow::Result<Pin> {
         let date = github::commit_date(owner, repo, commit)?;
         let version = format!("0-unstable-{date}");
         let hash = self.run.with_nix(|| {
@@ -337,7 +343,7 @@ impl Update<'_> {
         pin: &mut Pin,
         hash_name: &str,
         derivation_subpath: &str,
-    ) -> Result<()> {
+    ) -> anyhow::Result<()> {
         let attr_path =
             format!("{TSUKI_ATTR_PREFIX}{}", self.package_name);
         let hash = self.run.with_nix(|| {
@@ -377,7 +383,7 @@ pub fn run_check(
     root: &Path,
     pin_file: &PinFile,
     selected_packages: &[String],
-) -> Result<CheckReport> {
+) -> anyhow::Result<CheckReport> {
     let outcomes = execute(
         registry,
         root,
@@ -414,7 +420,7 @@ pub fn run_update(
     pin_file: &mut PinFile,
     force: bool,
     selected_packages: &[String],
-) -> Result<String> {
+) -> anyhow::Result<String> {
     let outcomes = execute(
         registry,
         root,
@@ -433,7 +439,7 @@ fn execute(
     force: bool,
     mode: Mode,
     selected_packages: &[String],
-) -> Result<Vec<(&'static str, Outcome)>> {
+) -> anyhow::Result<Vec<(&'static str, Outcome)>> {
     let unknown_packages: Vec<&str> = selected_packages
         .iter()
         .map(String::as_str)
@@ -473,8 +479,8 @@ fn execute(
 
     info!(count = scheduled_updates.len(), ?mode, "Run package tasks");
 
-    let results: Vec<(&'static str, Result<Outcome>)> =
-        pool.install(|| {
+    let results: Vec<(&'static str, anyhow::Result<Outcome>)> = pool
+        .install(|| {
             scheduled_updates
                 .par_iter()
                 .map(|&(package_name, handler)| {
@@ -565,7 +571,7 @@ fn apply_writes(
     root: &Path,
     pin_file: &mut PinFile,
     outcomes: Vec<(&'static str, Outcome)>,
-) -> Result<String> {
+) -> anyhow::Result<String> {
     let mut pins_dirty = false;
     let mut file_writes = Vec::new();
     let mut summaries = Vec::new();

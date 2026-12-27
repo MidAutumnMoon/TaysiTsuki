@@ -3,11 +3,10 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use anyhow::Context as _;
-use anyhow::Result as AnyResult;
 use anyhow::bail;
 use tap::Pipe as _;
 
-pub fn find_config_drive() -> AnyResult<Option<PathBuf>> {
+pub fn find_config_drive() -> anyhow::Result<Option<PathBuf>> {
     eprintln!("find_config_drive");
 
     // TODO: handle upper case "cidata"?
@@ -37,7 +36,9 @@ pub fn find_config_drive() -> AnyResult<Option<PathBuf>> {
     clippy::option_if_let_else,
     reason = "the explicit if/else reads clearer than a lazy closure"
 )]
-pub fn devices_match_label(label: &str) -> AnyResult<HashSet<String>> {
+pub fn devices_match_label(
+    label: &str,
+) -> anyhow::Result<HashSet<String>> {
     let param = format!("--match-token=LABEL={label}");
     if let Some(output) = blkid(&[&param, "--output=device"])? {
         output
@@ -54,7 +55,9 @@ pub fn devices_match_label(label: &str) -> AnyResult<HashSet<String>> {
     clippy::option_if_let_else,
     reason = "the explicit if/else reads clearer than a lazy closure"
 )]
-pub fn devices_match_fstype(fstype: &str) -> AnyResult<HashSet<String>> {
+pub fn devices_match_fstype(
+    fstype: &str,
+) -> anyhow::Result<HashSet<String>> {
     let param = format!("--match-token=TYPE={fstype}");
     if let Some(output) = blkid(&[&param, "--output=device"])? {
         output
@@ -69,7 +72,7 @@ pub fn devices_match_fstype(fstype: &str) -> AnyResult<HashSet<String>> {
 
 /// Run `blkid` and capture the output. By the way this is also
 /// how cloud-init implements it.
-pub fn blkid(params: &[&str]) -> AnyResult<Option<String>> {
+pub fn blkid(params: &[&str]) -> anyhow::Result<Option<String>> {
     let output = Command::new("blkid")
         .args(params)
         .output()

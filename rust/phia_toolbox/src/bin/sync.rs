@@ -6,7 +6,6 @@ use std::sync::LazyLock;
 use anstyle::AnsiColor;
 use anstyle::Style;
 use anyhow::Context as _;
-use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
 use strum::EnumString;
@@ -35,7 +34,7 @@ enum SyncDirection {
     Down,
 }
 
-fn main() -> Result<()> {
+fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let (direction, extra_args) = match args.as_slice() {
         [_exe, arg, rem @ ..] => (
