@@ -32,7 +32,6 @@
         age
         # tsuki.feishin
         uv
-        tsuki.omp
         tsuki.zcode
         pi
         # tsuki.lingo-studio

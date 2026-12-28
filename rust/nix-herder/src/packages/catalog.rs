@@ -20,7 +20,6 @@ pub fn registry() -> Registry {
     metacubexd(&mut registry);
     monaspace(&mut registry);
     monstar(&mut registry);
-    omp(&mut registry);
     peerbanhelper(&mut registry);
     rust_analyzer(&mut registry);
     sing_box(&mut registry);
@@ -140,20 +139,6 @@ fn monstar(registry: &mut Registry) {
         }
         let asset = release
             .asset(&format!("monstar-{version}-x86_64-linux.tar.gz"))?;
-        let pin = update.pin_asset(version, asset)?;
-        Ok(update.write_pin(pin, Some(&release.html_url)))
-    });
-}
-
-fn omp(registry: &mut Registry) {
-    registry.build("tsuki.omp", BuildCost::Trivial);
-    registry.update("omp", |update| {
-        let release = github::latest_release("can1357", "oh-my-pi")?;
-        let version = release.strip_tag("v")?;
-        if let Some(outcome) = update.check_version(version) {
-            return Ok(outcome);
-        }
-        let asset = release.asset("omp-linux-x64")?;
         let pin = update.pin_asset(version, asset)?;
         Ok(update.write_pin(pin, Some(&release.html_url)))
     });

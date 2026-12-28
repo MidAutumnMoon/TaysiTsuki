@@ -137,14 +137,6 @@
         "cargoHash": "sha256-1qEJoOjA+OjSn6dMWnyIjbCkl91citQjCDz7XL4jvfY="
       }
     },
-    "omp": {
-      "version": "19.8.14",
-      "src": {
-        "fetcher": "url",
-        "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.8.14/omp-linux-x64",
-        "hash": "sha256-kTg8rJvuYP9cTIQ0pBIXZoKMSx4mOcXvTgqFY3xqclo="
-      }
-    },
     "peerbanhelper": {
       "version": "9.7.2",
       "src": {
