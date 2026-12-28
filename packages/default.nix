@@ -103,8 +103,15 @@ in rec {
             (old: {
                 # npm's hidden lockfile keeps file:../../nix/store/... refs to
                 # build-time tarballs and pi-workspace-packages.
+                # Source maps and type declarations are unused at runtime.
                 postInstall = (old.postInstall or "") + /* sh */ ''
                     rm -f "$out/lib/pi/node_modules/.package-lock.json"
+                    find "$out/lib/pi/node_modules" -type f \( \
+                        -name '*.map' \
+                        -o -name '*.d.ts' \
+                        -o -name '*.d.mts' \
+                        -o -name '*.d.cts' \
+                    \) -delete
                 '';
             });
 
