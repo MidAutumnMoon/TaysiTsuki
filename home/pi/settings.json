@@ -21,7 +21,9 @@
     "-~/.agents/skills/handoff"
   ],
   "powerline": {
-    "disabledSegments": ["git"]
+    "disabledSegments": [
+      "git"
+    ]
   },
   "lastChangelogVersion": "1.12.0"
 }
