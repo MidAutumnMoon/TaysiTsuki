@@ -23,16 +23,16 @@
       }
     },
     "cryslen": {
-      "version": "0-unstable-2026-12-27",
+      "version": "0-unstable-2026-12-28",
       "src": {
         "fetcher": "github",
         "owner": "MidAutumnMoon",
         "repo": "cryslen",
-        "rev": "9378c5209682062cf947935c7f244883cb27b479",
-        "hash": "sha256-mlItM1AoIe908VwxOoYRCyN96J4Vr5lDDwamSpjJz8A="
+        "rev": "0950fffd79d8a3dfa92bce5415e43ee1b1bb6ef3",
+        "hash": "sha256-G3CnxIR47tXNCHEfAVNilEpNqy5dmzm4ZSaNvSYr2j4="
       },
       "hashes": {
-        "cargoHash": "sha256-uWNFV0H5P7aw91r34iHs2i0zLzW14dxTPzu4uAP7HDI="
+        "cargoHash": "sha256-J91e/BYpZEpt5zLPB1c05PCJ+rDGosOQRzSH45fBvnM="
       }
     },
     "dnscrypt": {
@@ -67,37 +67,37 @@
       }
     },
     "inori": {
-      "version": "0-unstable-2026-12-26",
+      "version": "0-unstable-2026-12-28",
       "src": {
         "fetcher": "github",
         "owner": "MidAutumnMoon",
         "repo": "InOri",
-        "rev": "ffe3b136510dd353a75117028faebc6bb3b4e9e4",
-        "hash": "sha256-SuuKGAI0z0fyS7X26z3ppoY4Q8rIWT3c+MUKPuwMc50="
+        "rev": "6b44102c8b49b85b394d69875873c001720a993a",
+        "hash": "sha256-RvKPtMCy5OaY14IE0PU1P3U5dJrXNZved/0jXv0NOsE="
       },
       "hashes": {
-        "cargoHash": "sha256-yM4n3FxiPAZK9YIXUI7MWiXmvcjtzeM/1xBOhPFSikM="
+        "cargoHash": "sha256-LAaBbbJbtrRQ89SmEIsBF35cmgwEdu0QPFy76wN8LOw="
       }
     },
     "kache": {
-      "version": "2.6.0",
+      "version": "2.6.1",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/kunobi-ninja/kache/releases/download/v2.6.0/kache-x86_64-unknown-linux-musl.tar.gz",
-        "hash": "sha256-h3fx7YTwSllR4dVWWZ5atfvSXOf1R+MkqTkrfILblY8="
+        "url": "https://github.com/kunobi-ninja/kache/releases/download/v2.6.1/kache-x86_64-unknown-linux-musl.tar.gz",
+        "hash": "sha256-OnYyNXt+qm9HC9btFXyrkr6BaBxWmZ1alm1yHDkKngM="
       }
     },
     "magpie": {
-      "version": "0.1.7801",
+      "version": "0.1.7923",
       "src": {
         "fetcher": "github",
         "owner": "yetone",
         "repo": "magpie",
-        "tag": "v0.1.7801",
-        "hash": "sha256-Q00rL4BNM1BTwWqev7UHfaf2/4+ACQjr7WSBoAEy/7E="
+        "tag": "v0.1.7923",
+        "hash": "sha256-WvzVRdarzUGcmpQPwjV8ewQWwljb9AqkDBXzhS/CvFY="
       },
       "hashes": {
-        "vendorHash": "sha256-9nMvzt+liiFQgxFghrR4bMkYN5QGmD7DocZpRREA/TA="
+        "vendorHash": "sha256-+EFUwKtV5OvQVaJ7SG/+NUdHrJfsuEqEYVRjPzKtZtE="
       }
     },
     "metacubexd": {
@@ -189,11 +189,11 @@
       }
     },
     "rust.rust-analyzer": {
-      "version": "2026-12-21",
+      "version": "2026-12-28",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/rust-lang/rust-analyzer/releases/download/2026-12-21/rust-analyzer-x86_64-unknown-linux-gnu.gz",
-        "hash": "sha256-vZSmz480hxeaGbXT85hnDqIQVLDifHXKafrm8tvWyEw="
+        "url": "https://github.com/rust-lang/rust-analyzer/releases/download/2026-12-28/rust-analyzer-x86_64-unknown-linux-gnu.gz",
+        "hash": "sha256-JhHHiiHN38P36HVXg7HZhLgfTPI/XP7HCk86A3hClXg="
       }
     },
     "shadowsocks": {
