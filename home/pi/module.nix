@@ -18,6 +18,10 @@ in
             pkgs.copyPathToStore "${piExamples}/todo.ts";
         ".pi/agent/extensions/handoff.ts".src =
             pkgs.copyPathToStore "${piExamples}/handoff.ts";
+        ".pi/agent/extensions/questionnaire.ts".src =
+            pkgs.copyPathToStore "${piExamples}/questionnaire.ts";
+        ".pi/agent/extensions/notify.ts".src =
+            pkgs.copyPathToStore "${piExamples}/notify.ts";
         ".pi/agent/extensions/pi-powerline-footer".src =
             pkgs.tsuki.pi-powerline-footer;
         ".pi/agent/extensions/pi-bg-tasks".src =
