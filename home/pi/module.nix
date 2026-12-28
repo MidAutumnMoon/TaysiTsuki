@@ -20,6 +20,7 @@ in
         "${extHome}/thinking-preview.ts".live =
             ./extensions/thinking-preview.ts;
         "${extHome}/context7.ts".live = ./extensions/context7.ts;
+        "${extHome}/delete-session.ts".live = ./extensions/delete-session.ts;
 
         "${extHome}/todo.ts" = example "todo.ts";
         "${extHome}/handoff.ts" = example "handoff.ts";
