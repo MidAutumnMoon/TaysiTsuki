@@ -16,6 +16,7 @@
   "markdown": {
     "mermaid": "streaming"
   },
+  "enableSkillCommands": false,
   "skills": [
     "-~/.agents/skills/handoff"
   ],

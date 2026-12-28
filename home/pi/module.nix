@@ -22,6 +22,7 @@ in
         "${extHome}/context7.ts".live = ./extensions/context7.ts;
         "${extHome}/delete-session.ts".live = ./extensions/delete-session.ts;
         "${extHome}/token-speed.ts".live = ./extensions/token-speed.ts;
+        "${extHome}/dollar-skills.ts".live = ./extensions/dollar-skills.ts;
 
         "${extHome}/todo.ts" = example "todo.ts";
         "${extHome}/handoff.ts" = example "handoff.ts";
