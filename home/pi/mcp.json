@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "exa": {
+      "url": "https://mcp.exa.ai/mcp?login",
+      "exposure": "direct",
+      "toolExposure": {
+          "agent_*": "hidden"
+      }
+    }
+  }
+}

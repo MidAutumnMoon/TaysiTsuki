@@ -97,9 +97,16 @@ in rec {
     luciole = (pkgsFrom "luciole").default;
 
     pi =
-        (pkgsFrom "pi")
-        .default
-        .override { nodejs_22 = final.nodejs; xclip = null; };
+        lib.onceride
+            (pkgsFrom "pi").default
+            { nodejs_22 = final.nodejs; xclip = null; }
+            (old: {
+                # npm's hidden lockfile keeps file:../../nix/store/... refs to
+                # build-time tarballs and pi-workspace-packages.
+                postInstall = (old.postInstall or "") + /* sh */ ''
+                    rm -f "$out/lib/pi/node_modules/.package-lock.json"
+                '';
+            });
 
     linuxCachyos = tsuki.cachyos;
 

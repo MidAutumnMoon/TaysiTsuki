@@ -153,6 +153,36 @@
         "hash": "sha256-R9FcqNuWX2Kkxb5gM2wbgXmHOvRCdONN6R3CGedpBww="
       }
     },
+    "pi-bg-tasks": {
+      "version": "0-unstable-2026-09-23",
+      "src": {
+        "fetcher": "github",
+        "owner": "cyzlmh",
+        "repo": "pi-extensions",
+        "rev": "44b05b0f2b1993f5f063acab29b5b682d1869c42",
+        "hash": "sha256-XyY8/a7NmqvJUkIPmtoBIeDlrqFWPt0JmfCzSYD/zzA="
+      }
+    },
+    "pi-powerline-footer": {
+      "version": "0.22.0",
+      "src": {
+        "fetcher": "github",
+        "owner": "nicobailon",
+        "repo": "pi-powerline-footer",
+        "tag": "v0.22.0",
+        "hash": "sha256-fhZK7WIcwnnBz6hS1ghLSLZGJ3atH2u7lPtrNd4pxFQ="
+      }
+    },
+    "pi-subagents-lite": {
+      "version": "1.21.0",
+      "src": {
+        "fetcher": "github",
+        "owner": "AlexParamonov",
+        "repo": "pi-subagents-lite",
+        "tag": "v1.21.0",
+        "hash": "sha256-1SAzk47Kg5HbgIl1aF9XAIHR0WPtpwVq1IG0NonqYKs="
+      }
+    },
     "playwright-cli": {
       "version": "0.1.27",
       "src": {

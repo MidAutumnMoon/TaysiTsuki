@@ -1,0 +1,23 @@
+{
+  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "defaultProvider": "magpie",
+  "defaultModel": "group/deepseek-v4.1-flash",
+  "defaultThinkingLevel": "max",
+  "fullscreenWheelScrollLines": 16,
+  "hideThinkingBlock": true,
+  "steeringMode": "one-at-a-time",
+  "doubleEscapeAction": "tree",
+  "notices": {
+    "cacheMisses": true
+  },
+  "terminal": {
+    "showTerminalProgress": false
+  },
+  "markdown": {
+    "mermaid": "streaming"
+  },
+  "skills": [
+    "-~/.agents/skills/handoff"
+  ],
+  "lastChangelogVersion": "1.12.0"
+}

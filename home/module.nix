@@ -34,6 +34,7 @@
         uv
         tsuki.omp
         tsuki.zcode
+        pi
         # tsuki.lingo-studio
         tsuki.cryslen
         just

@@ -33,6 +33,8 @@ pub fn registry() -> Registry {
     hysteria(&mut registry);
     magpie(&mut registry);
     nushell(&mut registry);
+    pi_powerline_footer(&mut registry);
+    pi_subagents_lite(&mut registry);
     playwright_cli(&mut registry);
     shadowsocks(&mut registry);
     sillytavern(&mut registry);
@@ -40,6 +42,7 @@ pub fn registry() -> Registry {
     // GitHub HEAD commit builds
     cryslen(&mut registry);
     inori(&mut registry);
+    pi_bg_tasks(&mut registry);
     sillytavern_token_estimate(&mut registry);
 
     // CI-only builds
@@ -320,6 +323,34 @@ fn nushell(registry: &mut Registry) {
     });
 }
 
+fn pi_powerline_footer(registry: &mut Registry) {
+    registry.build("tsuki.pi-powerline-footer", BuildCost::Trivial);
+    registry.update("pi-powerline-footer", |update| {
+        let release =
+            github::latest_release("nicobailon", "pi-powerline-footer")?;
+        let version = release.strip_tag("v")?;
+        if let Some(outcome) = update.check_version(version) {
+            return Ok(outcome);
+        }
+        let pin = update.pin_github_tag(version, &release)?;
+        Ok(update.write_pin(pin, Some(&release.html_url)))
+    });
+}
+
+fn pi_subagents_lite(registry: &mut Registry) {
+    registry.build("tsuki.pi-subagents-lite", BuildCost::Trivial);
+    registry.update("pi-subagents-lite", |update| {
+        let release =
+            github::latest_release("AlexParamonov", "pi-subagents-lite")?;
+        let version = release.strip_tag("v")?;
+        if let Some(outcome) = update.check_version(version) {
+            return Ok(outcome);
+        }
+        let pin = update.pin_github_tag(version, &release)?;
+        Ok(update.write_pin(pin, Some(&release.html_url)))
+    });
+}
+
 fn playwright_cli(registry: &mut Registry) {
     registry.build("tsuki.playwright-cli", BuildCost::Trivial);
     registry.update("playwright-cli", |update| {
@@ -418,6 +449,19 @@ fn inori(registry: &mut Registry) {
             "cargoHash",
             "cargoDeps.vendorStaging",
         )?;
+        Ok(update.write_pin(pin, None))
+    });
+}
+
+fn pi_bg_tasks(registry: &mut Registry) {
+    registry.build("tsuki.pi-bg-tasks", BuildCost::Trivial);
+    registry.update("pi-bg-tasks", |update| {
+        let (owner, repo) = ("cyzlmh", "pi-extensions");
+        let commit = github::head_commit(owner, repo)?;
+        if let Some(outcome) = update.check_commit(&commit) {
+            return Ok(outcome);
+        }
+        let pin = update.pin_github_commit(owner, repo, &commit)?;
         Ok(update.write_pin(pin, None))
     });
 }
