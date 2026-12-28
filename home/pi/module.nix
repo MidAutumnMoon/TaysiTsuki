@@ -19,6 +19,7 @@ in
         "${extHome}/auto-title.ts".live = ./extensions/auto-title.ts;
         "${extHome}/thinking-preview.ts".live =
             ./extensions/thinking-preview.ts;
+        "${extHome}/context7.ts".live = ./extensions/context7.ts;
 
         "${extHome}/todo.ts" = example "todo.ts";
         "${extHome}/handoff.ts" = example "handoff.ts";
