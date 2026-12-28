@@ -13,6 +13,7 @@ use crate::pin::PinFile;
 mod ci;
 mod curl;
 mod github;
+mod list;
 mod nix;
 mod packages;
 mod pin;
@@ -32,6 +33,7 @@ enum App {
         force: bool,
         targets: Vec<String>,
     },
+    List,
     CiPlan {
         system: String,
         max_batches: usize,
@@ -62,6 +64,10 @@ fn cli() -> Command<App> {
                 .many()
                 .help("Optional subset of package names to update."),
         }));
+
+    let list = Command::new("list")
+        .about("List registered packages and CI-only builds.")
+        .map(|()| App::List);
 
     let ci = Command::new("ci").about("CI planning utilities.").parser(
         ino_cli::subcommands([Command::new("plan")
@@ -96,7 +102,7 @@ fn cli() -> Command<App> {
 
     Command::new("nix-herder")
         .about("Maintain `TaysiTsuki` packages and plan CI builds.")
-        .parser(ino_cli::subcommands([check, update, ci]))
+        .parser(ino_cli::subcommands([check, update, list, ci]))
 }
 
 #[tracing::instrument]
@@ -162,6 +168,12 @@ fn main() -> anyhow::Result<ExitCode> {
             if !summary.is_empty() {
                 println!("{summary}");
             }
+            Ok(ExitCode::SUCCESS)
+        }
+        App::List => {
+            let pin_file =
+                PinFile::load(&root.join(pin::PINS_RELATIVE_PATH))?;
+            println!("{}", list::render(&registry, &pin_file.packages));
             Ok(ExitCode::SUCCESS)
         }
         App::CiPlan {

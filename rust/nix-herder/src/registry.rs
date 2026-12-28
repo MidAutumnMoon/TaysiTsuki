@@ -49,6 +49,16 @@ impl BuildCost {
             Self::Huge => 25 * 60,
         }
     }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Trivial => "Trivial",
+            Self::Light => "Light",
+            Self::Medium => "Medium",
+            Self::Heavy => "Heavy",
+            Self::Huge => "Huge",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

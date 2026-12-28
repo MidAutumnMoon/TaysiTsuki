@@ -34,6 +34,14 @@ nix run .#tsuki.nix-herder -- update pi-powerline-footer
 nix run .#tsuki.nix-herder -- update --force pi-bg-tasks
 ```
 
+### `list`
+
+Lists registered packages and CI-only builds without modifying files.
+
+```sh
+nix run .#tsuki.nix-herder -- list
+```
+
 ### `ci plan [OPTIONS]`
 
 Evaluates all registered CI build targets, probes binary caches (`https://nuirrce.cachix.org`, then `https://cache.nixos.org`, 16 concurrent `HEAD` requests on `<store-hash>.narinfo`), and LPT-packs uncached targets into parallel batches.
