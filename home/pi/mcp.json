@@ -4,8 +4,12 @@
       "url": "https://mcp.exa.ai/mcp?login",
       "exposure": "direct",
       "toolExposure": {
-          "agent_*": "hidden"
+        "agent_*": "hidden"
       }
+    },
+    "context7": {
+      "url": "https://mcp.context7.com/mcp/oauth",
+      "exposure": "direct"
     }
   }
 }
