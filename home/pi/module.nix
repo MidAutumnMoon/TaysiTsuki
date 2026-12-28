@@ -1,33 +1,34 @@
 { pkgs, flakes, ... }:
 
 let
+    piHome = ".pi/agent";
+    extHome = "${piHome}/extensions";
     piExamples = "${flakes.pi}/packages/coding-agent/examples/extensions";
+    example = name: {
+        src = pkgs.copyPathToStore "${piExamples}/${name}";
+    };
 in
 {
 
     home = {
-        ".pi/agent/settings.json".live = ./settings.json;
-        ".pi/agent/keybindings.json".live = ./keybindings.json;
-        ".pi/agent/mcp.json".live = ./mcp.json;
+        "${piHome}/settings.json".live = ./settings.json;
+        "${piHome}/keybindings.json".live = ./keybindings.json;
+        "${piHome}/mcp.json".live = ./mcp.json;
 
-        ".pi/agent/extensions/magpie.ts".live = ./extensions/magpie.ts;
-        ".pi/agent/extensions/auto-title.ts".live = ./extensions/auto-title.ts;
-        ".pi/agent/extensions/thinking-preview.ts".live =
+        "${extHome}/magpie.ts".live = ./extensions/magpie.ts;
+        "${extHome}/auto-title.ts".live = ./extensions/auto-title.ts;
+        "${extHome}/thinking-preview.ts".live =
             ./extensions/thinking-preview.ts;
-        ".pi/agent/extensions/todo.ts".src =
-            pkgs.copyPathToStore "${piExamples}/todo.ts";
-        ".pi/agent/extensions/handoff.ts".src =
-            pkgs.copyPathToStore "${piExamples}/handoff.ts";
-        ".pi/agent/extensions/questionnaire.ts".src =
-            pkgs.copyPathToStore "${piExamples}/questionnaire.ts";
-        ".pi/agent/extensions/notify.ts".src =
-            pkgs.copyPathToStore "${piExamples}/notify.ts";
-        ".pi/agent/extensions/pi-powerline-footer".src =
-            pkgs.tsuki.pi-powerline-footer;
-        ".pi/agent/extensions/pi-bg-tasks".src =
+
+        "${extHome}/todo.ts" = example "todo.ts";
+        "${extHome}/handoff.ts" = example "handoff.ts";
+        "${extHome}/questionnaire.ts" = example "questionnaire.ts";
+        "${extHome}/notify.ts" = example "notify.ts";
+
+        "${extHome}/pi-powerline-footer".src = pkgs.tsuki.pi-powerline-footer;
+        "${extHome}/pi-bg-tasks".src =
             "${pkgs.tsuki.pi-bg-tasks}/extensions/bg-tasks";
-        ".pi/agent/extensions/pi-subagents-lite".src =
-            pkgs.tsuki.pi-subagents-lite;
+        "${extHome}/pi-subagents-lite".src = pkgs.tsuki.pi-subagents-lite;
     };
 
 }
