@@ -22,6 +22,7 @@ pub fn registry() -> Registry {
     monstar(&mut registry);
     peerbanhelper(&mut registry);
     rust_analyzer(&mut registry);
+    rust_glancer(&mut registry);
     sing_box(&mut registry);
     xkcd_script(&mut registry);
     zed(&mut registry);
@@ -170,6 +171,22 @@ fn rust_analyzer(registry: &mut Registry) {
         }
         let asset =
             release.asset("rust-analyzer-x86_64-unknown-linux-gnu.gz")?;
+        let pin = update.pin_asset(version, asset)?;
+        Ok(update.write_pin(pin, Some(&release.html_url)))
+    });
+}
+
+fn rust_glancer(registry: &mut Registry) {
+    registry.build("tsuki.rust-glancer", BuildCost::Trivial);
+    registry.update("rust-glancer", |update| {
+        let release =
+            github::latest_release("rust-glancer", "rust-glancer")?;
+        let version = release.strip_tag("v")?;
+        if let Some(outcome) = update.check_version(version) {
+            return Ok(outcome);
+        }
+        let asset =
+            release.asset("rust-glancer-x86_64-unknown-linux-gnu.tar.gz")?;
         let pin = update.pin_asset(version, asset)?;
         Ok(update.write_pin(pin, Some(&release.html_url)))
     });

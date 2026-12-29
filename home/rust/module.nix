@@ -10,7 +10,7 @@ in
 
     packages = with pkgs; [
         tsuki.kache
-        tsuki.rust.rust-analyzer
+        # tsuki.rust.rust-analyzer
         tsuki.rust.toolchainForDev
         # for lld
         (llvm.clang.override { inherit (llvm) bintools; })
@@ -18,6 +18,7 @@ in
         # cargo-bloat
         # cargo-outdated
         # cargo-llvm-cov
+        tsuki.rust-glancer
     ];
 
     envvars = {

@@ -20,3 +20,15 @@ name = "markdown"
     '"' = '"'
     "'" = "'"
 
+[language-server.rust-glancer]
+command = "rust-glancer"
+args = ["lsp"]
+
+    [language-server.rust-glancer.config.diagnostics]
+    onSave = true
+    command = "clippy"
+
+[[language]]
+name = "rust"
+language-servers = ["rust-glancer"]
+
