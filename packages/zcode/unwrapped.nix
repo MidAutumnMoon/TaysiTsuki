@@ -9,11 +9,11 @@
 
 stdenvNoCC.mkDerivation (drvSelf: {
     pname = "zcode-unwrapped";
-    version = "4.2.1";
+    version = "4.2.3";
 
     src = fetchurl {
         url = "https://cdn-zcode.z.ai/zcode/electron/releases/${drvSelf.version}/linux-x64/ZCode-${drvSelf.version}-linux-x64.deb";
-        hash = "sha256-BFmrjTIa/6bfMCsoOZdjfAl6NDoX/43pvdjQCB5fsIc=";
+        hash = "sha256-HX3RX4Ml1DGwPTqRWRFo13U8nIMit6MzrnANYByozA4=";
     };
 
     nativeBuildInputs = [
