@@ -23,16 +23,16 @@
       }
     },
     "cryslen": {
-      "version": "0-unstable-2026-12-28",
+      "version": "0-unstable-2026-12-29",
       "src": {
         "fetcher": "github",
         "owner": "MidAutumnMoon",
         "repo": "cryslen",
-        "rev": "0950fffd79d8a3dfa92bce5415e43ee1b1bb6ef3",
-        "hash": "sha256-G3CnxIR47tXNCHEfAVNilEpNqy5dmzm4ZSaNvSYr2j4="
+        "rev": "640ef91146b1473dc58e9864ab6bf89381eee445",
+        "hash": "sha256-6yeY5CTnMjz1/xeG0u7GAnCTGJvedkJhVdArgXoxgIY="
       },
       "hashes": {
-        "cargoHash": "sha256-J91e/BYpZEpt5zLPB1c05PCJ+rDGosOQRzSH45fBvnM="
+        "cargoHash": "sha256-CmIz+JxpALLiqgFTWroLQ2D0I0nT6kXyKBcD+eEg2DM="
       }
     },
     "dnscrypt": {
@@ -88,13 +88,13 @@
       }
     },
     "magpie": {
-      "version": "0.1.7923",
+      "version": "0.1.7988",
       "src": {
         "fetcher": "github",
         "owner": "yetone",
         "repo": "magpie",
-        "tag": "v0.1.7923",
-        "hash": "sha256-WvzVRdarzUGcmpQPwjV8ewQWwljb9AqkDBXzhS/CvFY="
+        "tag": "v0.1.7988",
+        "hash": "sha256-TRkowJYG7VQ/V9oja6lvWM20pIj/okZOL3fFMeXzhqE="
       },
       "hashes": {
         "vendorHash": "sha256-+EFUwKtV5OvQVaJ7SG/+NUdHrJfsuEqEYVRjPzKtZtE="
@@ -218,16 +218,16 @@
       }
     },
     "sillytavern": {
-      "version": "1.20.1",
+      "version": "1.20.2",
       "src": {
         "fetcher": "github",
         "owner": "SillyTavern",
         "repo": "SillyTavern",
-        "tag": "1.20.1",
-        "hash": "sha256-bXFArZvq7LFjTFJ2fzm+8gmytCi0X2xTEkM2VOKbeSM="
+        "tag": "1.20.2",
+        "hash": "sha256-OGFKjT7v+7y2nmbqMtdfNsGiD5pzT4bJbQtPETEduOw="
       },
       "hashes": {
-        "npmDepsHash": "sha256-dYTXh7F7tdCFIDN3uh7XjB5N30QmQ8ls9JB1Pl6FvzM="
+        "npmDepsHash": "sha256-o9EdmwTYdGPbVYq55UwJxL0HwsZKr05mC1QCERvmNFo="
       }
     },
     "sillytavern-token-estimate": {
@@ -241,11 +241,11 @@
       }
     },
     "sing-box": {
-      "version": "1.14.11",
+      "version": "1.14.12",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.11/sing-box-1.14.11-linux-amd64-musl.tar.gz",
-        "hash": "sha256-lfgs2GnLhYnI92lkv7nW7J62DPwWvK9rqcFsulN4A24="
+        "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.12/sing-box-1.14.12-linux-amd64-musl.tar.gz",
+        "hash": "sha256-r1mcMSKCZ0Dmv3/Rf1vaF3J9mXp8hOkVcVyiw2AlaLo="
       }
     },
     "xkcd-script": {
