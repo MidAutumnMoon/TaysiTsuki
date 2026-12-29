@@ -8,22 +8,26 @@
         # USB HID keyboards.
         #
         # Caps -> Esc
-        # Left Win <-> Left Ctrl
+        # Physical LCtrl -> Win, LWin -> Alt, LAlt -> Ctrl
+        # Logical bottom row: Win | Alt | Ctrl | Space
         evdev:input:b0003*
          KEYBOARD_KEY_70039=esc
-         KEYBOARD_KEY_700e3=leftctrl
          KEYBOARD_KEY_700e0=leftmeta
+         KEYBOARD_KEY_700e3=leftalt
+         KEYBOARD_KEY_700e2=leftctrl
 
         # Bluetooth HID keyboards.
         evdev:input:b0005*
          KEYBOARD_KEY_70039=esc
-         KEYBOARD_KEY_700e3=leftctrl
          KEYBOARD_KEY_700e0=leftmeta
+         KEYBOARD_KEY_700e3=leftalt
+         KEYBOARD_KEY_700e2=leftctrl
 
         evdev:atkbd:*
          KEYBOARD_KEY_3a=esc
-         KEYBOARD_KEY_db=leftctrl
          KEYBOARD_KEY_1d=leftmeta
+         KEYBOARD_KEY_db=leftalt
+         KEYBOARD_KEY_38=leftctrl
 
         # Mouse button 5 -> middle click.
         evdev:input:b0003v30FAp1701*
