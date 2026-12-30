@@ -3,7 +3,7 @@
   "defaultProvider": "magpie",
   "defaultModel": "group/deepseek-v4.1-flash",
   "defaultThinkingLevel": "max",
-  "fullscreenWheelScrollLines": 16,
+  "fullscreenWheelScrollLines": 10,
   "hideThinkingBlock": true,
   "steeringMode": "one-at-a-time",
   "doubleEscapeAction": "tree",
