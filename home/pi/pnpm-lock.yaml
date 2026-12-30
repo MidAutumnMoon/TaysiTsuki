@@ -30,8 +30,8 @@ importers:
         specifier: 1.100.0
         version: 1.100.0
       typebox:
-        specifier: 1.3.27
-        version: 1.3.27
+        specifier: 1.3.37
+        version: 1.3.37
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -911,6 +911,9 @@ packages:
   typebox@1.3.27:
     resolution: {integrity: sha512-zu+jc1pcy4UiNThxikUr36f0Rybk9PEeCg/NE6adeWr/SKsdNO4EzZHYRDlv2YCVAfj3Odq3dESSo/jNyoBXzA==}
 
+  typebox@1.3.37:
+    resolution: {integrity: sha512-k+Qogwk7lztlItGvFf5v4GZPPStFAFehAyOKYeuqIHzi3dfTFqPOTx38JG09hmpcK6TQgctrTD06U/0CTTpM1g==}
+
   typescript@7.1.2:
     resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
     engines: {node: '>=16.20.0'}
@@ -1775,6 +1778,8 @@ snapshots:
   tslib@2.9.1: {}
 
   typebox@1.3.27: {}
+
+  typebox@1.3.37: {}
 
   typescript@7.1.2:
     optionalDependencies:
