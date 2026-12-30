@@ -5,11 +5,7 @@ const UPDATE_INTERVAL_MS = 200;
 const CHARS_PER_TOKEN = 4;
 const MIN_ELAPSED_MS = 50;
 
-const DELTA_EVENTS = new Set([
-    "text_delta",
-    "thinking_delta",
-    "toolcall_delta",
-]);
+const DELTA_EVENTS = new Set(["text_delta", "thinking_delta", "toolcall_delta"]);
 
 function formatTps(tokens: number, elapsedMs: number, estimated: boolean): string {
     const tps = tokens / (elapsedMs / 1000);

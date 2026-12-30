@@ -1,7 +1,4 @@
-import type {
-    ExtensionAPI,
-    ExtensionToolContext,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
 const RESOLVE_TOOL = "mcp__context7__resolve_library_id";
@@ -18,7 +15,7 @@ async function forward(
     name: string,
     args: unknown,
     signal: AbortSignal | undefined,
-    ctx: ExtensionToolContext,
+    ctx: ExtensionToolContext
 ) {
     const out = await ctx.executeTool(name, args, { signal });
     return out.isError ? { ...out.result, isError: true } : out.result;
@@ -37,8 +34,7 @@ export default function (pi: ExtensionAPI) {
                 description: "Official name with punctuation (e.g. Next.js).",
             }),
             query: Type.String({
-                description:
-                    "Topic used to rank matches (no secrets/proprietary code).",
+                description: "Topic used to rank matches (no secrets/proprietary code).",
             }),
         }),
         // Hide raw MCP declarations while keeping them callable via ctx.executeTool().
@@ -61,21 +57,19 @@ export default function (pi: ExtensionAPI) {
                 description: "Exact /org/project ID (no version suffix).",
             }),
             query: Type.String({
-                description:
-                    "Specific single-topic question (no secrets/proprietary code).",
+                description: "Specific single-topic question (no secrets/proprietary code).",
             }),
             language: Type.Optional(
                 Type.String({
                     description: "Code language filter; omit if unknown.",
-                }),
+                })
             ),
             version: Type.Optional(
                 Type.String({
                     description: "Version (e.g. 15.4.3, 14); omit for latest.",
-                }),
+                })
             ),
         }),
-        execute: (_id, params, signal, _onUpdate, ctx) =>
-            forward(QUERY_TOOL, params, signal, ctx),
+        execute: (_id, params, signal, _onUpdate, ctx) => forward(QUERY_TOOL, params, signal, ctx),
     });
 }

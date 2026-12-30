@@ -8,21 +8,17 @@ export default function (pi: ExtensionAPI) {
         handler: async (_args, ctx) => {
             const sessionFile = ctx.sessionManager.getSessionFile();
             const label =
-                pi.getSessionName() ??
-                (sessionFile ? basename(sessionFile) : "current session");
+                pi.getSessionName() ?? (sessionFile ? basename(sessionFile) : "current session");
 
             if (!ctx.hasUI) {
-                ctx.ui.notify(
-                    "Refusing to delete session without confirmation UI",
-                    "warning",
-                );
+                ctx.ui.notify("Refusing to delete session without confirmation UI", "warning");
                 return;
             }
             const ok = await ctx.ui.confirm(
                 "Delete session?",
                 sessionFile
                     ? `Permanently delete "${label}" and start a new session?`
-                    : `No file on disk yet for "${label}". Start a new session?`,
+                    : `No file on disk yet for "${label}". Start a new session?`
             );
             if (!ok) return;
 
@@ -34,10 +30,7 @@ export default function (pi: ExtensionAPI) {
                         nextCtx.ui.notify(`Deleted ${label}`, "info");
                     } catch (err) {
                         if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
-                            nextCtx.ui.notify(
-                                `Failed to delete session: ${err}`,
-                                "error",
-                            );
+                            nextCtx.ui.notify(`Failed to delete session: ${err}`, "error");
                         }
                     }
                 },

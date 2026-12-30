@@ -7,5 +7,6 @@ target/
 .mimosa/
 .playwright-cli/
 __pycache__/
+node_modules/
 
 **/clipper/Assets/

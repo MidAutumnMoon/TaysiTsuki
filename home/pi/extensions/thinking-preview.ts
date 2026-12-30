@@ -38,7 +38,7 @@ function tailWrappedLines(text: string, width: number, count: number): string[] 
 export function createThinkingPreviewComponent(
     state: ThinkingPreviewState,
     theme: Pick<Theme, "fg" | "italic">,
-    now: () => number = Date.now,
+    now: () => number = Date.now
 ): Component {
     let cachedVersion = -1;
     let cachedWidth = -1;
@@ -46,35 +46,21 @@ export function createThinkingPreviewComponent(
 
     return {
         render(width: number): string[] {
-            if (
-                cachedLines &&
-                cachedVersion === state.version &&
-                cachedWidth === width
-            ) {
+            if (cachedLines && cachedVersion === state.version && cachedWidth === width) {
                 return cachedLines;
             }
-            const elapsedSec = Math.max(
-                0,
-                Math.floor((now() - state.startedAt) / 1000),
-            );
+            const elapsedSec = Math.max(0, Math.floor((now() - state.startedAt) / 1000));
             const contentWidth = Math.max(1, width - 2);
-            const preview = tailWrappedLines(
-                state.text,
-                contentWidth,
-                PREVIEW_LINES,
-            );
+            const preview = tailWrappedLines(state.text, contentWidth, PREVIEW_LINES);
             const prefix = theme.fg("dim", "│ ");
             const header = truncateToWidth(
                 theme.fg("thinkingText", `Thinking… ${elapsedSec}s`),
-                width,
+                width
             );
             cachedLines = [
                 header,
                 ...preview.map((line) =>
-                    truncateToWidth(
-                        prefix + theme.italic(theme.fg("dim", line)),
-                        width,
-                    ),
+                    truncateToWidth(prefix + theme.italic(theme.fg("dim", line)), width)
                 ),
             ];
             cachedVersion = state.version;
@@ -95,9 +81,7 @@ export default function (pi: ExtensionAPI) {
     let timer: ReturnType<typeof setInterval> | undefined;
     const state: ThinkingPreviewState = { text: "", startedAt: 0, version: 0 };
 
-    const stop = (
-        ctx?: { mode: string; ui: { setWidget: (k: string, c: undefined) => void } },
-    ) => {
+    const stop = (ctx?: { mode: string; ui: { setWidget: (k: string, c: undefined) => void } }) => {
         if (timer) {
             clearInterval(timer);
             timer = undefined;
@@ -141,7 +125,7 @@ export default function (pi: ExtensionAPI) {
                     },
                 };
             },
-            { placement: "aboveEditor" },
+            { placement: "aboveEditor" }
         );
         timer = setInterval(bump, TICK_MS);
     };

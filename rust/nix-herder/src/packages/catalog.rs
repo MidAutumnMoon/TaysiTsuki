@@ -42,7 +42,6 @@ pub fn registry() -> Registry {
     // GitHub HEAD commit builds
     cryslen(&mut registry);
     inori(&mut registry);
-    pi_bg_tasks(&mut registry);
     sillytavern_token_estimate(&mut registry);
 
     // CI-only builds
@@ -451,19 +450,6 @@ fn inori(registry: &mut Registry) {
             "cargoHash",
             "cargoDeps.vendorStaging",
         )?;
-        Ok(update.write_pin(pin, None))
-    });
-}
-
-fn pi_bg_tasks(registry: &mut Registry) {
-    registry.build("tsuki.pi-bg-tasks", BuildCost::Trivial);
-    registry.update("pi-bg-tasks", |update| {
-        let (owner, repo) = ("cyzlmh", "pi-extensions");
-        let commit = github::head_commit(owner, repo)?;
-        if let Some(outcome) = update.check_commit(&commit) {
-            return Ok(outcome);
-        }
-        let pin = update.pin_github_commit(owner, repo, &commit)?;
         Ok(update.write_pin(pin, None))
     });
 }

@@ -29,9 +29,7 @@ export default function (pi: ExtensionAPI) {
         if (!prompt) {
             return;
         }
-        const model =
-            ctx.modelRegistry.find(TITLE_MODEL.provider, TITLE_MODEL.id) ??
-            ctx.model;
+        const model = ctx.modelRegistry.find(TITLE_MODEL.provider, TITLE_MODEL.id) ?? ctx.model;
         if (!model || !ctx.modelRegistry.hasConfiguredAuth(model)) {
             return;
         }
@@ -53,7 +51,7 @@ export default function (pi: ExtensionAPI) {
                             },
                         ],
                     },
-                    { maxTokens: 64 },
+                    { maxTokens: 64 }
                 );
                 if (
                     res.stopReason !== "stop" ||

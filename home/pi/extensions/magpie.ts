@@ -1,14 +1,13 @@
-import type {
-    ExtensionAPI,
-    ProviderChatModelConfig,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ProviderConfig } from "@earendil-works/pi-coding-agent";
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
+
+type ChatModelConfig = Extract<NonNullable<ProviderConfig["models"]>[number], { type?: "chat" }>;
 
 const fromCatalog = (
     id: string,
     base: ReturnType<typeof getBuiltinModel>,
-    overrides: Partial<ProviderChatModelConfig> = {},
-): ProviderChatModelConfig => {
+    overrides: Partial<ChatModelConfig> = {}
+): ChatModelConfig => {
     // Drop base.compat: native API fields do not fit openai-completions.
     const {
         name,
@@ -58,15 +57,12 @@ export default function (pi: ExtensionAPI) {
                         cacheRead: 0.006,
                         cacheWrite: 0.3,
                     },
-                },
+                }
             ),
             fromCatalog("glm-5.3", getBuiltinModel("zai", "glm-5.3"), {
                 contextWindow: 1_000_000,
             }),
-            fromCatalog(
-                "glm-5.3-flash",
-                getBuiltinModel("zai", "glm-5.3-flash"),
-            ),
+            fromCatalog("glm-5.3-flash", getBuiltinModel("zai", "glm-5.3-flash")),
         ],
     });
 }

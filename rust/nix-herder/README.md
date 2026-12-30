@@ -19,7 +19,7 @@ Compares tracked packages against upstream without modifying files. Omit `TARGET
 
 ```sh
 nix run .#tsuki.nix-herder -- check
-nix run .#tsuki.nix-herder -- check pi-bg-tasks pi-subagents-lite
+nix run .#tsuki.nix-herder -- check pi-powerline-footer pi-subagents-lite
 ```
 
 ### `update [--force] [TARGETS...]`
@@ -31,7 +31,7 @@ Resolves upstream versions, prefetches hashes, and writes `packages/pins.json` a
 
 ```sh
 nix run .#tsuki.nix-herder -- update pi-powerline-footer
-nix run .#tsuki.nix-herder -- update --force pi-bg-tasks
+nix run .#tsuki.nix-herder -- update --force pi-powerline-footer
 ```
 
 ### `list`

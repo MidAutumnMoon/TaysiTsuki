@@ -14,7 +14,7 @@ Note: `pi --mode rpc` cannot test TUI-only surfaces — `custom()`, `setFooter()
 
 ## 2. Zero-install TUI component tests
 
-Reuse Pi's bundled `jiti` and `@earendil-works/pi-tui` directly from the installed package instead of `npm install`:
+Reuse Pi's bundled `jiti` and `@earendil-works/pi-tui` directly from the installed package instead of `pnpm install`:
 
 ```js
 const piNode = `${path.dirname(path.dirname(fs.realpathSync(whichPi)))}/lib/pi/node_modules`;
@@ -57,6 +57,7 @@ tmux kill-session -t pi-test
 
 ## 5. Pi runtime gotchas
 
+- Extension dev tooling lives in `home/pi/package.json`: `pnpm test`, `pnpm run typecheck`, `pnpm run lint`, `pnpm run format:check`.
 - `jiti` does not typecheck; run `tsc --noEmit` separately when needed.
 - `/reload` only reloads auto-discovered locations (`~/.pi/agent/extensions/`, `.pi/extensions/`), not `-e` paths.
 - Tools cannot call `ctx.reload()` while running; record a flag and trigger `pi.sendUserMessage("/...", { expandPromptTemplates: true })` from `agent_settled`.
