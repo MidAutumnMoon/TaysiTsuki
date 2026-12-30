@@ -7,7 +7,7 @@
         "lint": "oxlint extensions",
         "format": "oxfmt extensions",
         "format:check": "oxfmt --check extensions",
-        "test": "node --experimental-strip-types --test extensions/pi-bg-tasks/test/*.test.ts"
+        "test": "node --experimental-strip-types --test extensions/jobs/test/*.test.ts"
     },
     "devDependencies": {
         "@earendil-works/pi-agent-core": "1.12.0",

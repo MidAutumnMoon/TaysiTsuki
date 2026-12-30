@@ -2,15 +2,9 @@
     "$schema": "./node_modules/oxlint/configuration_schema.json",
     "overrides": [
         {
-            "files": ["extensions/pi-bg-tasks/output.ts"],
+            "files": ["extensions/jobs/runtime.ts"],
             "rules": {
                 "no-control-regex": "off"
-            }
-        },
-        {
-            "files": ["extensions/pi-bg-tasks/registry.ts"],
-            "rules": {
-                "unicorn/no-useless-spread": "off"
             }
         }
     ]

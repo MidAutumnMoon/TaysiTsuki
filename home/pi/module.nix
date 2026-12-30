@@ -30,7 +30,7 @@ in
         "${extHome}/notify.ts" = example "notify.ts";
 
         "${extHome}/pi-powerline-footer".src = pkgs.tsuki.pi-powerline-footer;
-        "${extHome}/pi-bg-tasks".live = ./extensions/pi-bg-tasks;
+        "${extHome}/jobs".live = ./extensions/jobs;
         "${extHome}/pi-subagents-lite".src = pkgs.tsuki.pi-subagents-lite;
     };
 
