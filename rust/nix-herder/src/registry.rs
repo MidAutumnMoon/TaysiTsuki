@@ -31,6 +31,7 @@ const MAX_CONCURRENT_NIX_CALLS: usize = 2;
 const SHORT_COMMIT_LENGTH: usize = 7;
 
 #[derive(Clone, Copy, Debug)]
+#[expect(dead_code, reason = "not used for now")]
 pub enum BuildCost {
     Trivial,
     Light,

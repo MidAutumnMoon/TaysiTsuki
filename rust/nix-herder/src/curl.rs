@@ -11,13 +11,16 @@ const CFG_CURL: Option<&str> = option_env!("CFG_CURL");
 const CONNECT_TIMEOUT_SECONDS: &str = "30";
 const REQUEST_TIMEOUT_SECONDS: &str = "900";
 const PARALLEL_HEAD_TIMEOUT_SECONDS: &str = "60";
+const STATUS_LINE_FORMAT: &str = "%{urlnum} %{http_code}\\n";
 
 pub fn get(url: &str) -> anyhow::Result<Vec<u8>> {
-    run(&mut base_command(), Some(url), None)
+    let mut command = curl_command(REQUEST_TIMEOUT_SECONDS);
+    command.args(["--fail", "--"]).arg(url);
+    run(command, url, None)
 }
 
 pub fn get_github(url: &str) -> anyhow::Result<Vec<u8>> {
-    let mut command = base_command();
+    let mut command = curl_command(REQUEST_TIMEOUT_SECONDS);
     command.args([
         "--header",
         "Accept: application/vnd.github+json",
@@ -25,23 +28,34 @@ pub fn get_github(url: &str) -> anyhow::Result<Vec<u8>> {
         "X-GitHub-Api-Version: 2022-11-28",
         "--header",
         "User-Agent: TaysiTsuki-nix-herder",
+        "--header",
+        "@-",
+        "--fail",
+        "--",
     ]);
-    let config = env::var("GITHUB_TOKEN")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .map(|token| {
-            format!(
-                "header = \"Authorization: Bearer {}\"\n",
-                escape_config(&token)
-            )
-        });
-    run(&mut command, Some(url), config.as_deref())
+    command.arg(url);
+    let github_token = env::var("GITHUB_TOKEN").ok();
+    let token = github_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|token| !token.is_empty());
+    if let Some(token) = token {
+        ensure!(
+            !token.contains('\r') && !token.contains('\n'),
+            "GITHUB_TOKEN must not contain line breaks"
+        );
+    }
+    let authorization_header =
+        token.map(|token| format!("Authorization: Bearer {token}\n"));
+    run(command, url, authorization_header.as_deref())
 }
 
 pub fn head(url: &str) -> anyhow::Result<()> {
-    let mut command = base_command();
-    command.arg("--head");
-    run(&mut command, Some(url), None)?;
+    let mut command = curl_command(REQUEST_TIMEOUT_SECONDS);
+    command
+        .args(["--fail", "--head", "--output", "/dev/null", "--"])
+        .arg(url);
+    run(command, url, None)?;
     Ok(())
 }
 
@@ -49,53 +63,29 @@ pub fn parallel_head_status(
     urls: &[String],
     max_parallel: usize,
 ) -> anyhow::Result<Vec<u16>> {
-    use indoc::formatdoc;
-
     if urls.is_empty() {
         return Ok(Vec::new());
     }
-    let config = urls
-        .iter()
-        .enumerate()
-        .map(|(index, url)| {
-            let escaped = escape_config(url);
-            formatdoc! {r#"
-                url = "{escaped}"
-                head
-                output = "/dev/null"
-                write-out = "{index} %{{http_code}}\n"
-            "#}
-        })
-        .collect::<Vec<_>>()
-        .join("next\n");
-    let mut command = Command::new(CFG_CURL.unwrap_or("curl"));
+    let mut command = curl_command(PARALLEL_HEAD_TIMEOUT_SECONDS);
     command
-        .args([
-            "--silent",
-            "--show-error",
-            "--location",
-            "--parallel",
-            "--parallel-max",
-        ])
+        .args(["--parallel", "--parallel-max"])
         .arg(max_parallel.max(1).to_string())
-        .args([
-            "--connect-timeout",
-            CONNECT_TIMEOUT_SECONDS,
-            "--max-time",
-            PARALLEL_HEAD_TIMEOUT_SECONDS,
-        ]);
-    let stdout = run(&mut command, None, Some(&config))?;
-    let text = String::from_utf8(stdout)
+        .args(["--head", "--write-out", STATUS_LINE_FORMAT]);
+    for url in urls {
+        command.args(["--output", "/dev/null", "--url"]).arg(url);
+    }
+    let stdout = run(command, "parallel HEAD batch", None)?;
+    let write_out = String::from_utf8(stdout)
         .context("curl parallel HEAD output was not valid UTF-8")?;
-    parse_parallel_head_output(&text, urls.len())
+    parse_parallel_head_output(&write_out, urls.len())
 }
 
 fn parse_parallel_head_output(
-    raw: &str,
+    write_out: &str,
     expected_count: usize,
 ) -> anyhow::Result<Vec<u16>> {
     let mut statuses = vec![None; expected_count];
-    for line in raw.lines() {
+    for line in write_out.lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() {
             continue;
@@ -128,58 +118,44 @@ fn parse_parallel_head_output(
         .collect()
 }
 
-fn escape_config(value: &str) -> String {
-    value
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace('\n', "\\n")
-        .replace('\r', "\\r")
-        .replace('\t', "\\t")
-}
-
-fn base_command() -> Command {
+fn curl_command(max_time_seconds: &str) -> Command {
     let mut command = Command::new(CFG_CURL.unwrap_or("curl"));
     command.args([
-        "--fail",
         "--silent",
         "--show-error",
         "--location",
         "--connect-timeout",
         CONNECT_TIMEOUT_SECONDS,
         "--max-time",
-        REQUEST_TIMEOUT_SECONDS,
+        max_time_seconds,
     ]);
     command
 }
 
 fn run(
-    command: &mut Command,
-    url: Option<&str>,
-    config: Option<&str>,
+    mut command: Command,
+    label: &str,
+    stdin_content: Option<&str>,
 ) -> anyhow::Result<Vec<u8>> {
-    let label = url.unwrap_or("parallel HEAD batch");
-    // `--config -` must precede `-- <url>` so curl does not parse it as a URL.
-    if config.is_some() {
-        command.args(["--config", "-"]).stdin(Stdio::piped());
+    command.stdin(if stdin_content.is_some() {
+        Stdio::piped()
     } else {
-        command.stdin(Stdio::null());
-    }
-    if let Some(url) = url {
-        command.arg("--").arg(url);
-    }
+        Stdio::null()
+    });
     debug!(?command, label, "Run curl");
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command
         .spawn()
         .with_context(|| format!("Failed to spawn curl for {label}"))?;
-    if let Some(input) = config {
-        let mut child_stdin = child
+    if let Some(stdin_content) = stdin_content {
+        child
             .stdin
             .take()
-            .context("curl stdin pipe was unexpectedly absent")?;
-        child_stdin.write_all(input.as_bytes()).with_context(|| {
-            format!("Failed to write curl config for {label}")
-        })?;
+            .context("curl stdin pipe was unexpectedly absent")?
+            .write_all(stdin_content.as_bytes())
+            .with_context(|| {
+                format!("Failed to write curl input for {label}")
+            })?;
     }
     let output = child
         .wait_with_output()
