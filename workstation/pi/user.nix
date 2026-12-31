@@ -17,8 +17,7 @@ in
 
         "${extHome}/magpie.ts".live = ./extensions/magpie.ts;
         "${extHome}/auto-title.ts".live = ./extensions/auto-title.ts;
-        "${extHome}/thinking-preview.ts".live =
-            ./extensions/thinking-preview.ts;
+        "${extHome}/turn-fold".live = ./extensions/turn-fold;
         "${extHome}/context7.ts".live = ./extensions/context7.ts;
         "${extHome}/delete-session.ts".live = ./extensions/delete-session.ts;
         "${extHome}/token-speed.ts".live = ./extensions/token-speed.ts;

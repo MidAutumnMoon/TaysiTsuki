@@ -65,7 +65,7 @@ tmux kill-session -t pi-test
 - `settings.json` is mutated by Pi (`lastChangelogVersion`, `/settings`, `/model`, `pi install`); read-only symlinks don't crash but record write errors via `recordError`.
 - When adapting catalog entries via `getBuiltinModel()` across APIs (e.g. `anthropic-messages` → `openai-completions`), omit `base.compat`.
 - `getBuiltinModel()` reflects Pi's bundled catalog; `pi.dev` overlaid updates are only visible via `ctx.modelRegistry.find()`.
-- Pi's public API has no hook to override thinking-block rendering (only `setHiddenThinkingLabel()`). Extensions that auto-collapse or show inline previews monkey-patch `AssistantMessageComponent.prototype`; `thinking-preview.ts` avoids patching by tailing into an `aboveEditor` widget while streaming.
+- Pi's public API has no hook to collapse whole turns (thinking + intermediate narration + tool calls). `extensions/turn-fold/` patches only `ToolExecutionComponent.prototype.render` and `AssistantMessageComponent.prototype.{render,handleMouse}` via reload-safe `Symbol.for` indirection.
 - `ctx` becomes stale after `ctx.newSession()`, `fork()`, or `switchSession()` — move post-replacement work into `withSession(nextCtx)` and use `nextCtx`.
 - MCP tool names sanitize non-`[A-Za-z0-9_]` chars to `_` (e.g. `resolve-library-id` → `mcp__context7__resolve_library_id`); raw hyphenated names in `hiddenDeclarations` leak silently.
 - `addAutocompleteProvider()` wrappers that delegate trailing space (e.g. `"$foo "`) while open hit `CombinedAutocompleteProvider.extractPathPrefix()`'s empty-prefix file picker; return `null` when `!options.force`.

@@ -4,7 +4,7 @@
   "defaultModel": "group/deepseek-v4.1-flash",
   "defaultThinkingLevel": "max",
   "fullscreenWheelScrollLines": 10,
-  "hideThinkingBlock": true,
+  "hideThinkingBlock": false,
   "steeringMode": "one-at-a-time",
   "doubleEscapeAction": "tree",
   "notices": {
@@ -25,5 +25,8 @@
       "git"
     ]
   },
-  "lastChangelogVersion": "1.12.0"
+  "lastChangelogVersion": "1.12.0",
+  "tidy": {
+    "bashResultLines": 3
+  }
 }
