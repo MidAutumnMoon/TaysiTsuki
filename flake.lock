@@ -75,26 +75,6 @@
         "type": "github"
       }
     },
-    "luciole": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798345921,
-        "narHash": "sha256-ce6qI5kSgEwhtVjfm6Hf9IRg2iPSXB5HSNiNTEXI/gY=",
-        "owner": "noctalia-dev",
-        "repo": "luciole",
-        "rev": "d664822f8de220b2b9262e0adf960dabed0460b1",
-        "type": "github"
-      },
-      "original": {
-        "owner": "noctalia-dev",
-        "repo": "luciole",
-        "type": "github"
-      }
-    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1798643810,
@@ -166,7 +146,6 @@
         "flake-parts": "flake-parts",
         "flake-utils": "flake-utils",
         "helix-of-mine": "helix-of-mine",
-        "luciole": "luciole",
         "nixpkgs": "nixpkgs",
         "pi": "pi",
         "preservation": "preservation",

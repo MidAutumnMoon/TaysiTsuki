@@ -94,8 +94,6 @@ in rec {
         sops-install-secrets
     ;
 
-    luciole = (pkgsFrom "luciole").default;
-
     pi =
         lib.onceride
             (pkgsFrom "pi").default

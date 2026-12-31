@@ -484,7 +484,6 @@ fn ci_only(registry: &mut Registry) {
     registry.build("tsuki.zcode", BuildCost::Trivial);
 
     registry.build("kdePackages.fcitx5-chinese-addons", BuildCost::Medium);
-    registry.build("luciole", BuildCost::Huge);
     registry.build("sops-install-secrets", BuildCost::Light);
     registry.build("sudo-rs", BuildCost::Trivial);
     registry.build("xremap-niri", BuildCost::Heavy);
