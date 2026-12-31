@@ -88,13 +88,13 @@
       }
     },
     "magpie": {
-      "version": "0.1.7988",
+      "version": "0.1.8094",
       "src": {
         "fetcher": "github",
         "owner": "yetone",
         "repo": "magpie",
-        "tag": "v0.1.7988",
-        "hash": "sha256-TRkowJYG7VQ/V9oja6lvWM20pIj/okZOL3fFMeXzhqE="
+        "tag": "v0.1.8094",
+        "hash": "sha256-CI75HfZb4CSH9yqINwpzTIwbYeScKIQsbtUfDmv5NLM="
       },
       "hashes": {
         "vendorHash": "sha256-+EFUwKtV5OvQVaJ7SG/+NUdHrJfsuEqEYVRjPzKtZtE="
