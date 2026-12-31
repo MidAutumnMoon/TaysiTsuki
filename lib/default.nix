@@ -30,15 +30,10 @@ in
 rec {
 
     tsuki = {
-        module  = activate ./module;
         trivial = activate ./trivial;
         nixpkgs = activate ./nixpkgs;
         list    = activate ./list;
     };
-
-    inherit ( tsuki.module )
-        listAllModules
-    ;
 
     inherit ( tsuki.trivial )
         doNothing

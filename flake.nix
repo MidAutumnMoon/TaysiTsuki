@@ -100,9 +100,9 @@
                 with flakes; [
                     sops-nix.nixosModules.default
                     preservation.nixosModules.default
-                ]
-                ++ (lib.listAllModules ./nixos)
-                ++ (lib.listAllModules ./sops);
+                    ./nixos/nixos.nix
+                    ./sops/nixos.nix
+                ];
             nixos = lib.brewOS {
                 inherit pkgsBrew modules;
                 arguments = {
@@ -111,16 +111,15 @@
                 };
             };
         in {
-            umi = nixos "x86_64-linux" <| (
-                lib.listAllModules ./machine/umi
-                ++ (with flakes; [
-                    xremap.nixosModules.default
-                ]));
-            # phia = nixos "x86_64-linux" <| lib.listAllModules ./machine/phia;
-            uk-01 = nixos "x86_64-linux" <| (
-                lib.listAllModules ./machine/uk-01
-                ++ [ flakes.disko.nixosModules.default ]
-            );
+            umi = nixos "x86_64-linux" [
+                ./machine/umi/nixos.nix
+                ./workstation/nixos.nix
+            ];
+            # phia = nixos "x86_64-linux" [ ./machine/phia/nixos.nix ];
+            uk-01 = nixos "x86_64-linux" [
+                ./machine/uk-01/nixos.nix
+                flakes.disko.nixosModules.default
+            ];
         };
     };
 
