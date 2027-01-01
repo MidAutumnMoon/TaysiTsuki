@@ -5,37 +5,23 @@ type ChatModelConfig = Extract<NonNullable<ProviderConfig["models"]>[number], { 
 
 const fromCatalog = (
     id: string,
-    base: ReturnType<typeof getBuiltinModel>,
+    {
+        provider: _provider,
+        baseUrl: _baseUrl,
+        headers: _headers,
+        api,
+        compat,
+        ...catalogModel
+    }: ReturnType<typeof getBuiltinModel>,
     overrides: Partial<ChatModelConfig> = {}
-): ChatModelConfig => {
-    // Drop base.compat: native API fields do not fit openai-completions.
-    const {
-        name,
-        reasoning,
-        input,
-        inputLimits,
-        cost,
-        contextWindow,
-        maxTokens,
-        thinkingLevelMap,
-        promptCache,
-    } = base;
-    return {
-        type: "chat",
-        id,
-        api: "openai-completions",
-        name,
-        reasoning,
-        input,
-        inputLimits,
-        cost,
-        contextWindow,
-        maxTokens,
-        thinkingLevelMap,
-        promptCache,
-        ...overrides,
-    };
-};
+): ChatModelConfig => ({
+    ...catalogModel,
+    type: "chat",
+    id,
+    api: "openai-completions",
+    ...(api === "openai-completions" && compat ? { compat } : {}),
+    ...overrides,
+});
 
 export default function (pi: ExtensionAPI) {
     pi.registerProvider("magpie", {
