@@ -88,6 +88,10 @@ in rec {
         fish = callPackage ./fish/package.nix {
             fish = prev.fish;
         };
+
+        dufs = callPackage ./dufs/package.nix {
+            dufs = prev.dufs;
+        };
     };
 
     inherit (pkgsFrom "sops-nix")
@@ -118,6 +122,8 @@ in rec {
     dnscrypt-proxy = tsuki.dnscrypt;
 
     obsidian = lib.useElectronBin prev prev.obsidian;
+
+    dufs = tsuki.dufs;
 
     fish = tsuki.fish;
 

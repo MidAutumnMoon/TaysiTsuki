@@ -1,0 +1,10 @@
+.path a:visited,
+.breadcrumb > a:visited {
+    color: revert;
+}
+
+.paths-table tbody td,
+.uploaders-table tbody td {
+    padding-top: 0.15em;
+    padding-bottom: 0.15em;
+}
