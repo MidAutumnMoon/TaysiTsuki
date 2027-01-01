@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "packages": {
     "adblocklist": {
-      "version": "2026-12-16.120858",
+      "version": "2027-01-01.075729",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/MidAutumnMoon/combined-anti-ad-dns-blocklist/releases/download/2026-12-16.120858/assets.tar.zst",
-        "hash": "sha256-S9YdiI8OHLvHr/28MEfQi/e0UauEXrSmCW2fpaJCGzE="
+        "url": "https://github.com/MidAutumnMoon/combined-anti-ad-dns-blocklist/releases/download/2027-01-01.075729/assets.tar.zst",
+        "hash": "sha256-DrmtzVNdEmRxLsA8QTC9rZ6tQTSAISdmokMlq/FO1PI="
       }
     },
     "caddy": {
@@ -23,16 +23,16 @@
       }
     },
     "cryslen": {
-      "version": "0-unstable-2026-12-29",
+      "version": "0-unstable-2027-01-01",
       "src": {
         "fetcher": "github",
         "owner": "MidAutumnMoon",
         "repo": "cryslen",
-        "rev": "640ef91146b1473dc58e9864ab6bf89381eee445",
-        "hash": "sha256-6yeY5CTnMjz1/xeG0u7GAnCTGJvedkJhVdArgXoxgIY="
+        "rev": "62759e163d9bdc899ee4d5b058eb1a9d0a54173a",
+        "hash": "sha256-M9ABbWB4Swqeoj4iQfHNelNkvovhbAcGeSZmaG+r+qE="
       },
       "hashes": {
-        "cargoHash": "sha256-CmIz+JxpALLiqgFTWroLQ2D0I0nT6kXyKBcD+eEg2DM="
+        "cargoHash": "sha256-ufonXcAMZ76vHu+VmBd92R8NOUJ2Lx5rBZWCwMRUj6g="
       }
     },
     "dnscrypt": {
@@ -67,16 +67,16 @@
       }
     },
     "inori": {
-      "version": "0-unstable-2026-12-28",
+      "version": "0-unstable-2027-01-01",
       "src": {
         "fetcher": "github",
         "owner": "MidAutumnMoon",
         "repo": "InOri",
-        "rev": "6b44102c8b49b85b394d69875873c001720a993a",
-        "hash": "sha256-RvKPtMCy5OaY14IE0PU1P3U5dJrXNZved/0jXv0NOsE="
+        "rev": "f25a04a2464cae41cea5a9ef99280b629a2729ba",
+        "hash": "sha256-8wNC4Fjt0CQKU+4KS3NLdUY62SG+o5LddzT7X6IXFJ0="
       },
       "hashes": {
-        "cargoHash": "sha256-LAaBbbJbtrRQ89SmEIsBF35cmgwEdu0QPFy76wN8LOw="
+        "cargoHash": "sha256-sv8KkyXRxacEWUm+Q1/+tHRZtO6rnEq3+CIZPYvuaBU="
       }
     },
     "kache": {
@@ -88,16 +88,16 @@
       }
     },
     "magpie": {
-      "version": "0.1.7988",
+      "version": "0.1.8217",
       "src": {
         "fetcher": "github",
         "owner": "yetone",
         "repo": "magpie",
-        "tag": "v0.1.7988",
-        "hash": "sha256-TRkowJYG7VQ/V9oja6lvWM20pIj/okZOL3fFMeXzhqE="
+        "tag": "v0.1.8217",
+        "hash": "sha256-zHCqgmXVK87w0TMW9WY1tH8+BI7fL3G6bXZLqeWcLWk="
       },
       "hashes": {
-        "vendorHash": "sha256-+EFUwKtV5OvQVaJ7SG/+NUdHrJfsuEqEYVRjPzKtZtE="
+        "vendorHash": "sha256-DFFpEFMM9EaScbjF5gpa5zxn/Bco/IXdcxU1apMoN1s="
       }
     },
     "metacubexd": {
@@ -231,11 +231,11 @@
       }
     },
     "sing-box": {
-      "version": "1.14.12",
+      "version": "1.14.13",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.12/sing-box-1.14.12-linux-amd64-musl.tar.gz",
-        "hash": "sha256-r1mcMSKCZ0Dmv3/Rf1vaF3J9mXp8hOkVcVyiw2AlaLo="
+        "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.13/sing-box-1.14.13-linux-amd64-musl.tar.gz",
+        "hash": "sha256-qAB2yJ6Pn81Jx0z4p146RiX+XQ6AYdZXgPujvlleTVU="
       }
     },
     "xkcd-script": {
