@@ -24,6 +24,7 @@ pub fn registry() -> Registry {
     rust_analyzer(&mut registry);
     rust_glancer(&mut registry);
     sing_box(&mut registry);
+    sonora(&mut registry);
     xkcd_script(&mut registry);
     zed(&mut registry);
 
@@ -203,6 +204,27 @@ fn sing_box(registry: &mut Registry) {
             "sing-box-{version}-linux-amd64-musl.tar.gz"
         ))?;
         let pin = update.pin_asset(version, asset)?;
+        Ok(update.write_pin(pin, Some(&release.html_url)))
+    });
+}
+
+fn sonora(registry: &mut Registry) {
+    registry.build("tsuki.sonora", BuildCost::Trivial);
+    registry.update("sonora", |update| {
+        let release = github::latest_release("sonorahq", "sonora")?;
+        let version = release.strip_tag("v")?;
+        if let Some(outcome) = update.check_version(version) {
+            return Ok(outcome);
+        }
+        let asset = release.asset(&format!(
+            "sonora-v{version}-x86_64-unknown-linux-gnu"
+        ))?;
+        let mut pin = update.pin_asset(version, asset)?;
+        update.resolve_fixed_output_hash(
+            &mut pin,
+            "upstreamHash",
+            "upstream",
+        )?;
         Ok(update.write_pin(pin, Some(&release.html_url)))
     });
 }

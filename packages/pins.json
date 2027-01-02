@@ -238,6 +238,17 @@
         "hash": "sha256-qAB2yJ6Pn81Jx0z4p146RiX+XQ6AYdZXgPujvlleTVU="
       }
     },
+    "sonora": {
+      "version": "1.0.0",
+      "src": {
+        "fetcher": "url",
+        "url": "https://github.com/sonorahq/sonora/releases/download/v1.0.0/sonora-v1.0.0-x86_64-unknown-linux-gnu",
+        "hash": "sha256-pBTuUGcoGMIJcbLCHmzFvKzrFd8gH4DhTMGncAfqCJw="
+      },
+      "hashes": {
+        "upstreamHash": "sha256-gesJb5IK5xPmuklVBapMae1YHgBGdqIYzeCR04HXBhA="
+      }
+    },
     "xkcd-script": {
       "version": "2026.2",
       "src": {
