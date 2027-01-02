@@ -15,7 +15,6 @@ pub fn registry() -> Registry {
 
     // GitHub binary releases
     adblocklist(&mut registry);
-    folia_major(&mut registry);
     kache(&mut registry);
     metacubexd(&mut registry);
     monaspace(&mut registry);
@@ -65,22 +64,6 @@ fn adblocklist(registry: &mut Registry) {
             return Ok(outcome);
         }
         let asset = release.asset("assets.tar.zst")?;
-        let pin = update.pin_asset(version, asset)?;
-        Ok(update.write_pin(pin, Some(&release.html_url)))
-    });
-}
-
-fn folia_major(registry: &mut Registry) {
-    registry.build("tsuki.folia-major", BuildCost::Trivial);
-    registry.update("folia-major", |update| {
-        let release =
-            github::latest_release("chthollyphile", "folia-major")?;
-        let version = release.strip_tag("v")?;
-        if let Some(outcome) = update.check_version(version) {
-            return Ok(outcome);
-        }
-        let asset = release
-            .asset(&format!("folia-major-{version}-linux-x64.tar.gz"))?;
         let pin = update.pin_asset(version, asset)?;
         Ok(update.write_pin(pin, Some(&release.html_url)))
     });

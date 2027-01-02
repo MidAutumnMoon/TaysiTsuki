@@ -45,14 +45,6 @@
         "hash": "sha256-3iW+DVsd4/BtahRaUsSJF9xEH6kPvxXxT6cPrwupUA4="
       }
     },
-    "folia-major": {
-      "version": "0.8.6",
-      "src": {
-        "fetcher": "url",
-        "url": "https://github.com/chthollyphile/folia-major/releases/download/v0.8.6/folia-major-0.8.6-linux-x64.tar.gz",
-        "hash": "sha256-2PkvLS4kTNHVMeCdj+/T9wQoaihLt90fyiyVWeAVRDY="
-      }
-    },
     "hysteria": {
       "version": "2.14.1",
       "src": {
